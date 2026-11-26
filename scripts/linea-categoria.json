@@ -1,57 +1,1721 @@
 {
-  "_doc": "Nombre de categoria del cliente -> {default:[categoria,subcategoria], reglas:[[regex sobre nombre en MAYUSCULAS sin acentos, categoria, subcategoria],...]}. 'global' se evalua primero; luego las reglas de la linea (primera que coincida); si no, default.",
-  "global": [
-    ["\\bBALASTRO", "iluminacion", "tubos-balastros-drivers"],
-    ["\\bFUSIBLE|PORTAFUSIBLE|PORTA FUSIBLE", "control-distribucion", "proteccion-electrica"],
-    ["^FOCO\\b", "iluminacion", "focos"]
+ "_doc": "Nombre de categoria del cliente (strip, mayusculas) -> default [categoria, subcategoria] + reglas por nombre (regex sobre nombre en MAYUSCULAS sin acentos; '@x' = conjunto de 'conjuntos'). 'global' va primero; luego reglas de la linea en orden; si ninguna, default.",
+ "global": [
+  [
+   "\\bBALASTR|BALASTA",
+   "iluminacion",
+   "tubos-balastros-drivers"
   ],
-  "lineas": {
-    "3M": {"default": ["cables-conductores", "accesorios-cable"]},
-    "FOCOS VARIOS": {"default": ["iluminacion", "focos"]},
-    "ALAMBRES PROCESADOS": {"default": ["canalizacion-tuberia", "conectores-accesorios"], "reglas": [["^ALAMBRE|^CABLE", "cables-conductores", "cable-desnudo"]]},
-    "ALFAFLEX": {"default": ["canalizacion-tuberia", "poliductos-flexible"]},
-    "AMANCO": {"default": ["canalizacion-tuberia", "tuberia-conduit"], "reglas": [["CONECTOR|COPLE|CODO|ABRAZ|CURVA|ADAPTADOR|CAJA", "canalizacion-tuberia", "conectores-accesorios"]]},
-    "AMESA": {"default": ["cables-conductores", "accesorios-cable"], "reglas": [["^METRO CABLE|^CABLE", "cables-conductores", "cable-desnudo"]]},
-    "AMP": {"default": ["cables-conductores", "accesorios-cable"]},
-    "ANCLO": {"default": ["canalizacion-tuberia", "conectores-accesorios"], "reglas": [["^TUBO", "canalizacion-tuberia", "tuberia-conduit"], ["FLEXIBLE|LICUATITE", "canalizacion-tuberia", "poliductos-flexible"]]},
-    "AVALCON ILUMINACION": {"default": ["iluminacion", "iluminacion-exterior"]},
-    "BRYANT": {"default": ["placas-apagadores-contactos", "contactos-clavijas-industriales"]},
-    "BTCS": {"default": ["cables-conductores", "datos-telecom"]},
-    "CABLOFIL": {"default": ["canalizacion-tuberia", "charolas-portacables"]},
-    "EVOLUCION": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "HDL": {"default": ["cables-conductores", "datos-telecom"]},
-    "INTERLINK": {"default": ["canalizacion-tuberia", "canaletas-ductos"]},
-    "MACSE": {"default": ["canalizacion-tuberia", "charolas-portacables"]},
-    "ORTRONICS": {"default": ["cables-conductores", "datos-telecom"]},
-    "QUINZIÑO MX": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "RT GAMMA": {"default": ["canalizacion-tuberia", "charolas-portacables"]},
-    "TERRANEO": {"default": ["cables-conductores", "datos-telecom"]},
-    "WATT STOPPER": {"default": ["iluminacion", "industrial-comercial"]},
-    "WIREMOLD": {"default": ["canalizacion-tuberia", "canaletas-ductos"], "reglas": [["^CAJA", "canalizacion-tuberia", "cajas-condulets"]]},
-    "AXOLUTE": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "DISTRIBUCION DE ENERGIA": {"default": ["control-distribucion", "interruptores-centros-carga"], "reglas": [["CENTRO DE CARGA|^INTERRUPTOR", "control-distribucion", "interruptores-centros-carga"], ["TABLERO|GABINETE|^CAJA", "control-distribucion", "tableros-gabinetes"], ["TRANSFORMADOR", "control-distribucion", "transformadores"], ["MEDIDOR", "control-distribucion", "bases-medidores"]]},
-    "LIVING LIGHT": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "MAGIC": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "QUINZIÑO TRADICIONAL": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "MODUS": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "OVAL": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "CAJAS Y VARIOS": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"], "reglas": [["^CAJA", "canalizacion-tuberia", "cajas-condulets"], ["CINTA", "cables-conductores", "accesorios-cable"]]},
-    "BURNDY": {"default": ["cables-conductores", "accesorios-cable"]},
-    "BUSSMAN": {"default": ["control-distribucion", "proteccion-electrica"]},
-    "CH BALASTROS": {"default": ["iluminacion", "tubos-balastros-drivers"]},
-    "CH BOND": {"default": ["canalizacion-tuberia", "conectores-accesorios"], "reglas": [["CONDULET|^CAJA|^TAPA", "canalizacion-tuberia", "cajas-condulets"], ["FLEXIBLE|LICUATITE", "canalizacion-tuberia", "poliductos-flexible"], ["^TUBO", "canalizacion-tuberia", "tuberia-conduit"], ["LUMINARIA", "iluminacion", "industrial-comercial"]]},
-    "CH CHAROLAS": {"default": ["canalizacion-tuberia", "charolas-portacables"]},
-    "CH COMERCIAL PRODUCTS": {"default": ["canalizacion-tuberia", "cajas-condulets"], "reglas": [["COPLE|CONECTOR|REDUCCION|REDUCE", "canalizacion-tuberia", "conectores-accesorios"], ["CONTACTO|DUPLEX", "placas-apagadores-contactos", "contactos-clavijas-industriales"]]},
-    "CH FLEXTRAY": {"default": ["canalizacion-tuberia", "charolas-portacables"]},
-    "CH MEC": {"default": ["canalizacion-tuberia", "cajas-condulets"], "reglas": [["LUMINARI", "iluminacion", "industrial-comercial"], ["TABLERO", "control-distribucion", "tableros-gabinetes"], ["INTERRUPTOR|CIRCUITOS", "control-distribucion", "interruptores-centros-carga"], ["CONTACTO|CLAVIJA|TOMACORRIENTE", "placas-apagadores-contactos", "contactos-clavijas-industriales"], ["FLEXIBLE|LICUATITE", "canalizacion-tuberia", "poliductos-flexible"], ["^TUBO", "canalizacion-tuberia", "tuberia-conduit"], ["COPLE|CONECTOR|GLANDULA|PRENSACABLE|NIPLE|UNION|TUERCA|REDUCCION|ABRAZADERA|SELLO|CODO", "canalizacion-tuberia", "conectores-accesorios"]]},
-    "CH SERIE 9": {"default": ["canalizacion-tuberia", "cajas-condulets"]},
-    "CANAE": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "CEISA": {"default": ["placas-apagadores-contactos", "apagadores-placas-contactos"]},
-    "CODELCA": {"default": ["placas-apagadores-contactos", "contactos-clavijas-industriales"]},
-    "COMORSA": {"default": ["iluminacion", "tubos-balastros-drivers"]},
-    "CONDULAC": {"default": ["cables-conductores", "cable-thw-thhw"], "reglas": [["RUDO|CORDON", "cables-conductores", "cable-uso-rudo"], ["COAXIAL|TELEF", "cables-conductores", "datos-telecom"], ["DUPLEX", "cables-conductores", "cable-duplex"]]},
-    "DESNUDO": {"default": ["cables-conductores", "cable-desnudo"]},
-    "TELEF COAXIAL": {"default": ["cables-conductores", "datos-telecom"]},
-    "CONDUMEX": {"default": ["cables-conductores", "cable-thw-thhw"], "reglas": [["DESNUDO", "cables-conductores", "cable-desnudo"], ["RUDO|CORDON", "cables-conductores", "cable-uso-rudo"], ["COAXIAL|TELEF|UTP|CAT ?[56]", "cables-conductores", "datos-telecom"], ["DUPLEX", "cables-conductores", "cable-duplex"], ["MULTIPLEX|TRIPLEX|NEUTRANEL", "cables-conductores", "cable-multiplex"]]}
+  [
+   "\\bFUSIBLE|PORTAFUSIBLE|PORTA FUSIBLE",
+   "control-distribucion",
+   "proteccion-electrica"
+  ],
+  [
+   "^FOCO\\b",
+   "iluminacion",
+   "focos"
+  ]
+ ],
+ "conjuntos": {
+  "luz": [
+   [
+    "EMERGENCIA|SENALIZ|BALIZA|LETRERO|SALIDA DE EMERG",
+    "iluminacion",
+    "emergencia-senalizacion"
+   ],
+   [
+    "^(FUENTE|DRIVER|SOCKET|PORTALAMPARA|BASE (FLUORESCENTE|PARA (FOCO|TUBO))|ARRANCADOR|TRANSFORMADOR ELECTRONICO)|\\bDRIVER\\b|\\bPORTALAMPARA",
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ],
+   [
+    "INDUSTRIAL|CAMPANA|HIGH ?BAY|\\bHB\\b|UFO|ALTA BAHIA|HERMETIC|ANTIEXPLO|TIPO CANAL|ESTADIO|ESTACIONAMIENTO|SENSOR|FOTOCELDA|FOTOCONTROL|EXTRACTOR|VENTILADOR|PANEL LED|PANEL DE LED|\\bPANEL\\b|LUMINARIA DE EMERG|LUMINARIO LINEAL|LINEAL (LED )?(DE )?(SOBREPONER|SOBRE PONER)|LUMINARIO (ACRILICO|ENVOLVENTE|FLUORESCENTE|PARA TUBO)|CUBIERTA OPAL|TUBO DE LED",
+    "iluminacion",
+    "industrial-comercial"
+   ],
+   [
+    "EXTERIOR|VIALED|VIALIDAD|LANDSCAPE|WALL ?PACK|WALK LIGHT|FLOOD|INTEMPERIE|JARDIN|POSTE|BOLARDO|SOLAR|PROYECTOR|REFLECTOR|\\bEXT\\b|\\bEXTLED|\\bEXT ?[A-Z]|IP ?6[0-9]|SUBMERG|FAROL|ALUMBRADO PUBLICO|\\bPISO\\b|BALA\\b|MURO LED|ARBOTANTE (EXT|DE EXT)|SERIES NAVIDE|SET DE LUCES|NAVIDEN",
+    "iluminacion",
+    "iluminacion-exterior"
+   ],
+   [
+    "LUMINARI|ARBOTANTE|DOWNLIGHT|PLAFON|COLGANTE|EMPOTRAD|SOBREPONER|SOBRE PONER|SPOT|TIRA|CINTA LED|MANGUERA|LAMPARA (DE )?(PARED|TECHO|MESA|ESCRITORIO)|CANDIL|PERFIL|RIEL|ACENTO|DICROICO",
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   [
+    "FOCO|LAMPARA|BULB|\\bLAMP\\b|^TUBO|\\bMR ?16|\\bPAR ?[0-9]|\\bGU ?10|\\bE ?(26|27)\\b|FILAMENTO|VELA\\b|GLOBO|G ?(25|40)\\b|REFLECTOR",
+    "iluminacion",
+    "focos"
+   ]
+  ],
+  "dispositivos": [
+   [
+    "RJ ?45|RJ ?-?11|RJ ?-?12|CAT ?[3456]|HDMI|TELEFON|TELEVISION|\\bTV\\b|COAXIAL|PATCH|\\bVOZ\\b|\\bDATOS\\b|\\bJACK\\b|\\bBNC\\b|SATELITAL",
+    "cables-conductores",
+    "datos-telecom"
+   ],
+   [
+    "^CAJA|CHALUPA|BASTIDOR|CAJA (DE )?(EMPOTRAR|SOBREPONER|SUPERFICIE)",
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   [
+    "TUBO (FLEX|FLEXIBLE)|FLEXIBLE",
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ],
+   [
+    "SENSOR|FOTOCELDA|FOTOCONTROL|EXTRACTOR|VENTILADOR",
+    "iluminacion",
+    "industrial-comercial"
+   ],
+   [
+    "TWIST|\\bLOCK|\\bL[0-9]+-[0-9]+|NEMA 6-|CLAVIJA|ENCHUFE|IP ?4[4-9]|IP ?6|PRUEBA DE AGUA|\\b(50|60|100) ?A\\b|INDUSTRIAL|PIN ?AND|SLEEVE|INLET|MIDGET|\\bRECEPTACULO,",
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ],
+   [
+    "^(CONTACTO|APAGADOR|INTERRUPTOR|PLACA|RECEPTACULO|TOMA|REC\\b|TAPA)",
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ]
+  ],
+  "distribucion": [
+   [
+    "CENTRO DE CARGA|TERMOMAG|PASTILLA|BREAKER|INTERRUPTOR (GENERAL|PRINCIPAL|AUTOMATICO|DE CAJA|EN CAJA|DE SEGURIDAD|DIFERENCIAL|DE NAVAJAS|ENCHUFABLE|ATORNILLABLE|DERIVADO)|\\bINT\\.? DE SEG|SAFETY|\\bQO|\\bHOM\\b|DISYUNTOR|\\bNQ\\b|\\bNF\\b|I-?LINE|POWERPACT|COMPACT NSX|MASTERPACT|INTERRUPTOR (TRIPOLAR|BIPOLAR|MONOPOLAR) (DE )?\\d",
+    "control-distribucion",
+    "interruptores-centros-carga"
+   ],
+   [
+    "TRANSFORMADOR",
+    "control-distribucion",
+    "transformadores"
+   ],
+   [
+    "MEDIDOR",
+    "control-distribucion",
+    "bases-medidores"
+   ],
+   [
+    "TABLERO|GABINETE|ENVOLVENTE|GAVETA|REPARTIDOR|BARRA (DE|COLECTORA|NEUTRO|TIERRA)|PLACA DE MONTAJE|RIEL DIN|BASTIDOR|^CAJA|KIT DE (BARRAS|ZAPATAS)|TAPA (CIEGA|PARA TABLERO)|\\bNLAB|\\bNQ",
+    "control-distribucion",
+    "tableros-gabinetes"
+   ],
+   [
+    "CANALETA|DUCTO|\\bDLP|ANGULO (INTERNO|EXTERNO|PLANO)|DERIVACION|UNION|TAPA FINAL",
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ],
+   [
+    "CLEMA|REGLETA|BORNERA|TERMINAL|ZAPATA|EMPALME|CONECTOR|COLLARIN|COBRE",
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   [
+    "CONTACTOR|RELEVADOR|\\bRELE\\b|GUARDAMOTOR|ARRANCADOR|SUPRESOR|APARTARRAYOS|PROTECTOR|VARIADOR|SOBRECARGA|PILOTO|BOTON|SELECTOR|\\bPARO\\b|BLOQUE (DE )?CONTACTO|CONTACTO AUXILIAR|TEMPORIZ|INTERRUPTOR HORARIO|RELOJ|SENSOR|FOTOCELDA|FUENTE|MODULO|ZELIO|\\bPLC\\b|PUSH|CONTROL|TELERRUPTOR|LIMITE|PEDAL|TIMBRE|ZUMBADOR|BOCINA|INTERRUPTOR",
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  ],
+  "cables": [
+   [
+    "DESNUDO|PARARRAYOS|CABLE DE COBRE (SEMI)?DURO|ALAMBRE DE COBRE",
+    "cables-conductores",
+    "cable-desnudo"
+   ],
+   [
+    "COAXIAL|TELEF|UTP|CAT ?[3456]|\\bBOCINA|FIBRA OPTICA|\\bRG ?[0-9]",
+    "cables-conductores",
+    "datos-telecom"
+   ],
+   [
+    "RUDO|CORDON|\\bSPT|\\bSJ|\\bST\\b|\\bSO\\b|VULCANIZ|\\bPORTAELECTRODO|SOLDAR",
+    "cables-conductores",
+    "cable-uso-rudo"
+   ],
+   [
+    "DUPLEX|PARALELO|GEMELO",
+    "cables-conductores",
+    "cable-duplex"
+   ],
+   [
+    "MULTIPLEX|TRIPLEX|NEUTRANEL|CUADRUPLEX|ACSR|ALUMINIO",
+    "cables-conductores",
+    "cable-multiplex"
+   ],
+   [
+    "CINTA|TERMINAL|ZAPATA|CLEMA|EMPALME|CONECTOR|COLLARIN|MARCADOR|BOTA ",
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  ],
+  "tuberia": [
+   [
+    "CHAROLA|ESCALERILLA|MALLA",
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ],
+   [
+    "CANALETA|DUCTO|MOLDURA|\\bDLP",
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ],
+   [
+    "FLEXIBLE|POLIDUCTO|POLIFLEX|LICUATITE|MANGUERA|CONDUFLEX|MT\\.? ?DE TUBO (GRIS|NARANJA)|^MT\\.? DE TUBO|ROLLO DE TUBO",
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ],
+   [
+    "CAJA|CHALUPA|CONDULET|REGISTRO|^TAPA|SALIDA",
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   [
+    "CONECTOR|COPLE|CODO|ABRAZADERA|TAQUETE|PIJA|TORNILLO|BUSHING|CONTRA|MONITOR|CURVA|UNICANAL|COLGADOR|GLANDULA|PRENSA|TUERCA|NIPLE|UNION|SOPORTE|VARILLA|MUFA|CAPA|TAPON",
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   [
+    "^TUBO|\\bTUBO\\b|CONDUIT|TUBERIA|\\bMT\\.? ?TUBO",
+    "canalizacion-tuberia",
+    "tuberia-conduit"
+   ]
+  ],
+  "herramienta": [
+   [
+    "PINZA|ALICATE|DESARMADOR|MULTIMETRO|VOLTIMETRO|PONCHADORA|PELACABLE|CINTURON|HERRAMIENTA|ESCALERA|CAIMAN|GUIA|PILA|BATERIA|BLISTER|MARTILLO|LLAVE|TALADRO|ESMERILADORA|DETECTOR|CUTTER|NAVAJA|SIERRA|CINCEL|PROBADOR|PUNTA",
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  ]
+ },
+ "lineas": {
+  "3M": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "ALAMBRES PROCESADOS": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   "reglas": [
+    [
+     "^ALAMBRE|^CABLE",
+     "cables-conductores",
+     "cable-desnudo"
+    ]
+   ]
+  },
+  "ALFAFLEX": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "ALPHA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "ARCO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "BETA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "BTICINO GO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "AXOLUTE": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "LIVING LIGHT": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "MAGIC": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "MODUS": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "OVAL": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "EVOLUCION": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "QUINZIÑO MX": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "QUINZIÑO TRADICIONAL": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "CANAE": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "CEISA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "STATUS": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "STEP": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "STYLO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "TACTO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "UNO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "ZENIT": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "SIENA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "PIANO": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "ORIGEN": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "VICSA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "PASS & SEYMOUR": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "INTEC": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "LUCEK": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "SQUARED WIRING DEVICES": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "SIMON": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "LEVITON": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "COOPER WIRING DEVICES": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "LEGRAND": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    "@dispositivos"
+   ]
+  },
+  "BRYANT": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "CODELCA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "HYPRA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "TEMPRA": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "TURNLOK": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "HUBBELL": {
+   "default": [
+    "placas-apagadores-contactos",
+    "contactos-clavijas-industriales"
+   ]
+  },
+  "TORK": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "CAJAS Y VARIOS": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    [
+     "^CAJA",
+     "canalizacion-tuberia",
+     "cajas-condulets"
+    ],
+    [
+     "CINTA",
+     "cables-conductores",
+     "accesorios-cable"
+    ]
+   ]
+  },
+  "AMANCO": {
+   "default": [
+    "canalizacion-tuberia",
+    "tuberia-conduit"
+   ],
+   "reglas": [
+    [
+     "CONECTOR|COPLE|CODO|ABRAZ|CURVA|ADAPTADOR|CAJA",
+     "canalizacion-tuberia",
+     "conectores-accesorios"
+    ]
+   ]
+  },
+  "AMESA": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    [
+     "^METRO CABLE|^CABLE",
+     "cables-conductores",
+     "cable-desnudo"
+    ]
+   ]
+  },
+  "AMP": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "BURNDY": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "ANCLO": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   "reglas": [
+    [
+     "^TUBO",
+     "canalizacion-tuberia",
+     "tuberia-conduit"
+    ],
+    [
+     "FLEXIBLE|LICUATITE",
+     "canalizacion-tuberia",
+     "poliductos-flexible"
+    ]
+   ]
+  },
+  "AVALCON ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-exterior"
+   ]
+  },
+  "BTCS": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "HDL": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "ORTRONICS": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "TERRANEO": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "TELEF COAXIAL": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "MEXBUSA": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "LUMEQUI": {
+   "default": [
+    "cables-conductores",
+    "datos-telecom"
+   ]
+  },
+  "CABLOFIL": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "MACSE": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "RT GAMMA": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "CH CHAROLAS": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "CH FLEXTRAY": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "ATG": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "CHAROLA": {
+   "default": [
+    "canalizacion-tuberia",
+    "charolas-portacables"
+   ]
+  },
+  "INTERLINK": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ]
+  },
+  "LINA 25": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ]
+  },
+  "DLP-E": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ]
+  },
+  "SQUARED DEXON": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ],
+   "reglas": [
+    [
+     "CAJA|SOPORTE",
+     "canalizacion-tuberia",
+     "cajas-condulets"
+    ],
+    [
+     "CLEMA|TERMINAL|REGLETA",
+     "cables-conductores",
+     "accesorios-cable"
+    ]
+   ]
+  },
+  "UNEX": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ],
+   "reglas": [
+    "@tuberia"
+   ]
+  },
+  "WIREMOLD": {
+   "default": [
+    "canalizacion-tuberia",
+    "canaletas-ductos"
+   ],
+   "reglas": [
+    [
+     "^CAJA",
+     "canalizacion-tuberia",
+     "cajas-condulets"
+    ]
+   ]
+  },
+  "WATT STOPPER": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "DISTRIBUCION DE ENERGIA": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ],
+   "reglas": [
+    "@distribucion"
+   ]
+  },
+  "SQUARED": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ],
+   "reglas": [
+    "@distribucion"
+   ]
+  },
+  "TELEMECANIQUE": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ],
+   "reglas": [
+    "@distribucion"
+   ]
+  },
+  "OSMOZ": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ],
+   "reglas": [
+    "@distribucion"
+   ]
+  },
+  "ROYER": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ],
+   "reglas": [
+    [
+     "CENTRO ?/? ?CARGA|INT\\.? DE SEG|INTERRUPTOR DE SEG|\\bCART",
+     "control-distribucion",
+     "interruptores-centros-carga"
+    ],
+    [
+     "P LAMP|PORTALAMP",
+     "iluminacion",
+     "tubos-balastros-drivers"
+    ],
+    "@dispositivos"
+   ]
+  },
+  "KARP": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "MERCURY": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "BUSSMAN": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "INTERRUPTORES HORARIO": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "INTERRUPTORES ROTATIVOS": {
+   "default": [
+    "control-distribucion",
+    "interruptores-centros-carga"
+   ]
+  },
+  "TRANSFORMADORES DE CONTROL": {
+   "default": [
+    "control-distribucion",
+    "transformadores"
+   ]
+  },
+  "REPARTIDORES MODULARES": {
+   "default": [
+    "control-distribucion",
+    "tableros-gabinetes"
+   ]
+  },
+  "CAJAS INDUSTRIALES": {
+   "default": [
+    "control-distribucion",
+    "tableros-gabinetes"
+   ]
+  },
+  "GABINETES INDUSTRIALES": {
+   "default": [
+    "control-distribucion",
+    "tableros-gabinetes"
+   ]
+  },
+  "COOPER POWER SYSTEM": {
+   "default": [
+    "control-distribucion",
+    "transformadores"
+   ],
+   "reglas": [
+    [
+     "CONECTADOR|TERMINAL|BOQUILLA|COPLE|EMPALME|CODO",
+     "cables-conductores",
+     "accesorios-cable"
+    ],
+    [
+     "APARTARRAYOS|FUSIBLE|CORTACIRCUITO",
+     "control-distribucion",
+     "proteccion-electrica"
+    ]
+   ]
+  },
+  "CH BALASTROS": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "OSRAM BALASTROS": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "PHILIPS BALASTROS": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "SOLA BASIC": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ],
+   "reglas": [
+    [
+     "^FOCO|LAMPARA",
+     "iluminacion",
+     "focos"
+    ],
+    [
+     "LUMINARI",
+     "iluminacion",
+     "industrial-comercial"
+    ]
+   ]
+  },
+  "COMORSA": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "ESTELLA": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "CH BOND": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   "reglas": [
+    [
+     "CONDULET|^CAJA|^TAPA",
+     "canalizacion-tuberia",
+     "cajas-condulets"
+    ],
+    [
+     "FLEXIBLE|LICUATITE",
+     "canalizacion-tuberia",
+     "poliductos-flexible"
+    ],
+    [
+     "^TUBO",
+     "canalizacion-tuberia",
+     "tuberia-conduit"
+    ],
+    [
+     "LUMINARIA",
+     "iluminacion",
+     "industrial-comercial"
+    ]
+   ]
+  },
+  "CH COMERCIAL PRODUCTS": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   "reglas": [
+    [
+     "COPLE|CONECTOR|REDUCCION|REDUCE",
+     "canalizacion-tuberia",
+     "conectores-accesorios"
+    ],
+    [
+     "CONTACTO|DUPLEX",
+     "placas-apagadores-contactos",
+     "contactos-clavijas-industriales"
+    ]
+   ]
+  },
+  "CH MEC": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   "reglas": [
+    [
+     "LUMINARI|LUMNINARI|GLOBO|REFLECTOR|FOCO|LAMPARA",
+     "iluminacion",
+     "industrial-comercial"
+    ],
+    [
+     "TABLERO",
+     "control-distribucion",
+     "tableros-gabinetes"
+    ],
+    [
+     "INTERRUPTOR|CIRCUITOS",
+     "control-distribucion",
+     "interruptores-centros-carga"
+    ],
+    [
+     "CONTACTO|CLAVIJA|TOMACORRIENTE",
+     "placas-apagadores-contactos",
+     "contactos-clavijas-industriales"
+    ],
+    [
+     "FLEXIBLE|LICUATITE",
+     "canalizacion-tuberia",
+     "poliductos-flexible"
+    ],
+    [
+     "^TUBO",
+     "canalizacion-tuberia",
+     "tuberia-conduit"
+    ],
+    [
+     "COPLE|CONECTOR|GLANDULA|PRENSACABLE|NIPLE|UNION|TUERCA|REDUCCION|ABRAZADERA|SELLO|CODO",
+     "canalizacion-tuberia",
+     "conectores-accesorios"
+    ]
+   ]
+  },
+  "CH SERIE 9": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ]
+  },
+  "CONDULAC": {
+   "default": [
+    "cables-conductores",
+    "cable-thw-thhw"
+   ],
+   "reglas": [
+    "@cables"
+   ]
+  },
+  "CONDUMEX": {
+   "default": [
+    "cables-conductores",
+    "cable-thw-thhw"
+   ],
+   "reglas": [
+    "@cables"
+   ]
+  },
+  "IUSA CABLES": {
+   "default": [
+    "cables-conductores",
+    "cable-thw-thhw"
+   ],
+   "reglas": [
+    "@cables"
+   ]
+  },
+  "KOBREX": {
+   "default": [
+    "cables-conductores",
+    "cable-desnudo"
+   ],
+   "reglas": [
+    "@cables"
+   ]
+  },
+  "DESNUDO": {
+   "default": [
+    "cables-conductores",
+    "cable-desnudo"
+   ]
+  },
+  "PLANCARTE": {
+   "default": [
+    "cables-conductores",
+    "cable-thw-thhw"
+   ],
+   "reglas": [
+    "@cables"
+   ]
+  },
+  "IKURA": {
+   "default": [
+    "cables-conductores",
+    "cable-uso-rudo"
+   ]
+  },
+  "IUSA ARTEFACTOS": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "IUSA": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "CONECTORES": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "COLLARINES": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "MEMOCAB": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "CAB 3": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "VIKING 3": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "NYLBLOC": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "STARFIX": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "INSSU": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "NITTO": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "PRENSAESTOPAS": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ]
+  },
+  "GIMEGSA": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ]
+  },
+  "MUELLER": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "OTTO": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "FLEXI GUIA": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "CAYAC": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ]
+  },
+  "NEWCOND": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ]
+  },
+  "IMPULSORA Y TROQUELADOS": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ]
+  },
+  "RACO": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   "reglas": [
+    [
+     "TAPA|COPLE|CONECTOR|ADAPTADOR|ANILLO|REDUCCION",
+     "canalizacion-tuberia",
+     "conectores-accesorios"
+    ]
+   ]
+  },
+  "THORSMAN": {
+   "default": [
+    "canalizacion-tuberia",
+    "cajas-condulets"
+   ],
+   "reglas": [
+    [
+     "TUBO|CONECTOR|COPLE",
+     "canalizacion-tuberia",
+     "conectores-accesorios"
+    ]
+   ]
+  },
+  "INDALUM": {
+   "default": [
+    "canalizacion-tuberia",
+    "tuberia-conduit"
+   ]
+  },
+  "JUPITER": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   "reglas": [
+    "@tuberia"
+   ]
+  },
+  "KOBREX TUBERIA CONDUIT": {
+   "default": [
+    "canalizacion-tuberia",
+    "tuberia-conduit"
+   ]
+  },
+  "OMEGA": {
+   "default": [
+    "canalizacion-tuberia",
+    "conectores-accesorios"
+   ],
+   "reglas": [
+    "@tuberia"
+   ]
+  },
+  "TUBOS MEXICANOS FLEXIBLES": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "POLIFLEX": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "LIRA": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "MULTITUBO": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "INDUSTRIACERO": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "HALL": {
+   "default": [
+    "canalizacion-tuberia",
+    "poliductos-flexible"
+   ]
+  },
+  "ESTEVEZ VARIOS": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ],
+   "reglas": [
+    [
+     "EXTRACTOR|VENTILADOR",
+     "iluminacion",
+     "industrial-comercial"
+    ],
+    [
+     "FAROL",
+     "iluminacion",
+     "iluminacion-exterior"
+    ],
+    "@dispositivos"
+   ]
+  },
+  "VARIOS": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@tuberia",
+    "@dispositivos",
+    "@cables",
+    [
+     "\\bCABLE\\b|ALAMBRE",
+     "cables-conductores",
+     "cable-thw-thhw"
+    ],
+    "@luz",
+    "@herramienta"
+   ]
+  },
+  "FERREKUPER": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "KLEIN": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "HAWK": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "TEMPER": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "PELDAÑOS": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "PILA": {
+   "default": [
+    "iluminacion",
+    "focos"
+   ]
+  },
+  "DURACELL": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "ENERGIZER": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "VARTA": {
+   "default": [
+    "cables-conductores",
+    "accesorios-cable"
+   ],
+   "reglas": [
+    "@herramienta"
+   ]
+  },
+  "SOLER & PALAU": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "ELICENT": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "IGOTO": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "LIBERTAD": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "M.H.MILLAN": {
+   "default": [
+    "control-distribucion",
+    "proteccion-electrica"
+   ]
+  },
+  "GAREN": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "LENS-LITE": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "SKY-FORT": {
+   "default": [
+    "iluminacion",
+    "tubos-balastros-drivers"
+   ]
+  },
+  "TISHMAN": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "HIKAMI": {
+   "default": [
+    "placas-apagadores-contactos",
+    "apagadores-placas-contactos"
+   ]
+  },
+  "VINY ELECTRIC": {
+   "default": [
+    "iluminacion",
+    "iluminacion-exterior"
+   ]
+  },
+  "SANELEC": {
+   "default": [
+    "iluminacion",
+    "emergencia-senalizacion"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "GESA": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "CONSTRULITA": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "ELECTROMAGG": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "ENERGAIN": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "PHILIPS": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "PHILIPS LUMINARIOS": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "TECNO-LITE": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "TECNO-LITE HOME": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "TECNO-LITE APLICACIONES": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "TECNO-LITE VENTILACION": {
+   "default": [
+    "iluminacion",
+    "industrial-comercial"
+   ]
+  },
+  "JACH ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "MAZZETTI ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "LUMMI MUSTRI": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "PLUS LIGHTING": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "LEDVANCE": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "OSRAM": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "GRUPO LITELUX": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "VALO": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "NAVIGATE": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "COOPER LIGHTING": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "HUBELL ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "SIMON ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "FOCOS VARIOS": {
+   "default": [
+    "iluminacion",
+    "focos"
+   ]
+  },
+  "DISTRIBUIDORA DE ILUMINACION": {
+   "default": [
+    "iluminacion",
+    "iluminacion-interior"
+   ],
+   "reglas": [
+    "@luz"
+   ]
+  },
+  "PRODUCTOS Y SERVICIOS SAT": {
+   "ignorar": true
+  },
+  "SERVICIOS": {
+   "ignorar": true
   }
+ }
 }
