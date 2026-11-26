@@ -9,20 +9,20 @@ const categoryIcons: Record<string, React.ElementType> = {
   switch: ToggleLeft, shield: Shield, wrench: Wrench,
 };
 
-const brands = [
-  { name: "Schneider Electric", logo: "/marcas/schneider-electric.svg" },
-  { name: "Simon", logo: "/marcas/simon.png" },
+// Marcas con artículos en la tabla del cliente; sin logo se muestra el nombre.
+const brands: { name: string; logo?: string }[] = [
   { name: "Tecnolite", logo: "/marcas/tecnolite.png" },
+  { name: "Simon", logo: "/marcas/simon.png" },
+  { name: "Bticino" },
+  { name: "Crouse Hinds" },
+  { name: "Square D" },
+  { name: "Legrand" },
+  { name: "Leviton", logo: "/marcas/leviton.svg" },
   { name: "Condumex", logo: "/marcas/condumex.svg" },
   { name: "Philips", logo: "/marcas/philips.svg" },
-  { name: "Leviton", logo: "/marcas/leviton.svg" },
+  { name: "Construlita" },
   { name: "Klein Tools", logo: "/marcas/klein-tools.png" },
   { name: "3M", logo: "/marcas/3m.svg" },
-  { name: "ABB", logo: "/marcas/abb.svg" },
-  { name: "Panduit", logo: "/marcas/panduit.svg" },
-  { name: "Viakon", logo: "/marcas/viakon.svg" },
-  { name: "Dexson", logo: "/marcas/dexson.png" },
-  { name: "Charofil", logo: "/marcas/charofil.png" },
 ];
 
 const moreCalculators = [
@@ -38,16 +38,6 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Promotional Banner */}
-      <div className="bg-brand text-white text-center py-2.5 px-4">
-        <p className="text-sm font-semibold">
-          Aprovecha nuestras ofertas de temporada — Hasta 20% de descuento en cables y conductores
-          <Link href="/productos?cat=cables-conductores" className="ml-2 underline underline-offset-2 font-bold hover:text-white/80">
-            Comprar ahora
-          </Link>
-        </p>
-      </div>
-
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0">
@@ -184,7 +174,7 @@ export default async function HomePage() {
       {/* Brands */}
       <section className="max-w-7xl mx-auto px-4 py-12">
         <h2 className="text-center text-lg font-bold text-dark mb-6">Marcas que distribuimos</h2>
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
           {brands.map((brand) => (
             <Link
               key={brand.name}
@@ -192,7 +182,11 @@ export default async function HomePage() {
               title={brand.name}
               className="h-20 px-4 flex items-center justify-center bg-white rounded-2xl border border-gray-100 hover:border-brand/20 hover:shadow-md transition-all"
             >
-              <img src={brand.logo} alt={brand.name} loading="lazy" className="max-h-9 max-w-full w-auto object-contain" />
+              {brand.logo ? (
+                <img src={brand.logo} alt={brand.name} loading="lazy" className="max-h-9 max-w-full w-auto object-contain" />
+              ) : (
+                <span className="font-bold text-steel text-center">{brand.name}</span>
+              )}
             </Link>
           ))}
         </div>
