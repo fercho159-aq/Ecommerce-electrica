@@ -43,7 +43,7 @@ function ProductosContent({ products, categories }: Props) {
     }
     if (query) {
       const q = query.toLowerCase();
-      result = result.filter((p) => [p.name, p.description, p.brand, p.sku].some((f) => f.toLowerCase().includes(q)));
+      result = result.filter((p) => [p.name, p.description, p.brand, p.sku ?? "", p.model].some((f) => f.toLowerCase().includes(q)));
     }
     if (selectedBrands.length > 0) {
       result = result.filter((p) => selectedBrands.includes(p.brand));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight, Shield, MessageCircle, Minus, Plus, Heart, ClipboardList } from "lucide-react";
-import { getQuoteUrl, type Product, type Category } from "@/data/products";
+import { getQuoteUrl, productCode, type Product, type Category } from "@/data/products";
 import { useCart } from "@/store/cart";
 import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
@@ -24,7 +24,7 @@ export default function ProductoClient({ product, category, variants, related }:
       image: product.images[0] || "",
       slug: product.slug,
       brand: product.brand,
-      sku: product.sku,
+      sku: productCode(product),
     }, quantity);
     flyToCart(document.querySelector("[data-product-image]")).then(() => cart.setOpen(true));
   };

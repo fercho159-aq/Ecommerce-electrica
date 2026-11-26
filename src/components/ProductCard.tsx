@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Plus, Check } from "lucide-react";
-import { Product, getQuoteUrl } from "@/data/products";
+import { Product, getQuoteUrl, productCode } from "@/data/products";
 import { useCart } from "@/store/cart";
 import ProductImage from "@/components/ProductImage";
 import { flyToCart } from "@/lib/flyToCart";
@@ -22,7 +22,7 @@ export default function ProductCard({ product }: { product: Product }) {
       image: product.images[0] || "",
       slug: product.slug,
       brand: product.brand,
-      sku: product.sku,
+      sku: productCode(product),
     });
     flyToCart((e.currentTarget as HTMLElement).closest("a"));
     setAdded(true);

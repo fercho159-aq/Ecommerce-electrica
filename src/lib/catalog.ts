@@ -11,7 +11,9 @@ function toProduct(r: Row): Product {
   const p: Product = {
     id: r.id, name: r.name, slug: r.slug, description: r.description,
     price: Number(r.price), category: r.category, subcategory: r.subcategory,
-    brand: r.brand, sku: r.sku, stock: r.stock, images: r.images, specs: r.specs,
+    brand: r.brand, sku: r.sku, model: r.model ?? "", stock: r.stock, images: r.images, specs: r.specs,
+    longDescription: r.long_description ?? "", status: r.status ?? "linea", active: r.active ?? true,
+    datasheets: r.datasheets ?? [], sortOrder: r.sort_order ?? 0, attrs: r.attrs ?? {},
   };
   if (r.compare_price != null) p.comparePrice = Number(r.compare_price);
   if (r.featured != null) p.featured = r.featured;
@@ -22,9 +24,16 @@ function toProduct(r: Row): Product {
   return p;
 }
 
+export { pool, toProduct };
+
+// Orden por defecto (respuesta al punto 14): orden manual del admin → con foto → de línea → nombre.
+export const DEFAULT_ORDER = "sort_order desc, (images <> '[]'::jsonb) desc, (status = 'linea') desc, name";
+
+// Solo lecturas públicas: siempre ocultan los desactivados.
 async function query(where: string, params: unknown[] = [], tail = ""): Promise<Product[]> {
+  const cond = where ? `where active and (${where.replace(/^where\s+/i, "")})` : "where active";
   const { rows } = await pool.query(
-    `select * from products ${where} order by (images <> '[]'::jsonb) desc, id ${tail}`,
+    `select * from products ${cond} order by ${DEFAULT_ORDER} ${tail}`,
     params,
   );
   return rows.map(toProduct);
@@ -48,14 +57,14 @@ export const getRelated = (p: Product, n = 4) =>
 
 export function searchProducts(q: string, limit?: number) {
   return query(
-    "where name ilike $1 or description ilike $1 or brand ilike $1 or sku ilike $1",
+    "where name ilike $1 or description ilike $1 or brand ilike $1 or sku ilike $1 or model ilike $1",
     [`%${q.replace(/[\\%_]/g, "\\$&")}%`],
     limit ? `limit ${Math.floor(limit)}` : "",
   );
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const { rows } = await pool.query("select category, count(*)::int as n from products group by category");
+  const { rows } = await pool.query("select category, count(*)::int as n from products where active group by category");
   const counts = new Map(rows.map((r) => [r.category as string, r.n as number]));
   return baseCategories.map((c) => ({ ...c, productCount: counts.get(c.slug) ?? 0 }));
 }
