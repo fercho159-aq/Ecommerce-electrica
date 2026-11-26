@@ -1,12 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MessageCircle, Plus, Check } from "lucide-react";
+import { MessageCircle, Plus, Check, Heart } from "lucide-react";
 import { Product, getQuoteUrl, productCode } from "@/data/products";
 import { useCart } from "@/store/cart";
 import ProductImage from "@/components/ProductImage";
 import { flyToCart } from "@/lib/flyToCart";
+import { useFavorites } from "@/store/favorites";
+import StatusDot from "@/components/StatusDot";
+
+export function FavoriteButton({ id, className = "" }: { id: string; className?: string }) {
+  const { ids, toggle } = useFavorites();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const on = mounted && ids.includes(id);
+  return (
+    <button
+      type="button"
+      aria-label={on ? "Quitar de favoritos" : "Agregar a favoritos"}
+      aria-pressed={on}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(id); }}
+      className={className}
+    >
+      <Heart className={`w-full h-full ${on ? "fill-brand text-brand" : ""}`} />
+    </button>
+  );
+}
 
 export default function ProductCard({ product }: { product: Product }) {
   const cart = useCart();
@@ -48,6 +68,10 @@ export default function ProductCard({ product }: { product: Product }) {
           className="w-full h-full object-contain"
           fallbackClassName="w-16 h-16 text-gray-200 group-hover:text-brand/20 transition-colors"
         />
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-2">
+          <StatusDot status={product.status} />
+          <FavoriteButton id={product.id} className="w-8 h-8 p-1.5 bg-white/90 rounded-full text-gray-500 hover:text-brand shadow-sm" />
+        </div>
         {product.isNew && (
           <span className="absolute top-3 left-3 px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-md">NUEVO</span>
         )}
@@ -62,7 +86,9 @@ export default function ProductCard({ product }: { product: Product }) {
         <p className="text-xs text-gray-500 mt-1 line-clamp-2">{product.description}</p>
 
         <div className="mt-auto pt-3">
-          <span className="text-[10px] text-gray-400 truncate block">SKU: {product.sku}</span>
+          <span className="text-[10px] text-gray-400 truncate block">
+            {product.sku && <>SKU: {product.sku} · </>}Modelo: {product.model}
+          </span>
 
           <div className="flex items-center gap-2 mt-3">
             <button

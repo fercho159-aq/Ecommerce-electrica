@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Zap, Lightbulb, Shield, Wrench, ArrowRight, Truck, HeadphonesIcon, CreditCard, Award, ChevronRight, PipetteIcon, ToggleLeft, TrendingDown, Cylinder } from "lucide-react";
+import { Zap, Lightbulb, Shield, Wrench, ArrowRight, Truck, Award, ChevronRight, PipetteIcon, ToggleLeft, TrendingDown, Cylinder } from "lucide-react";
 import { getFeaturedProducts, getCategories } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
 import Calculators from "@/components/Calculators";
@@ -56,14 +56,14 @@ export default async function HomePage() {
             alt=""
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-dark via-dark/90 to-dark/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-navy-dark via-navy/90 to-navy/40" />
         </div>
         <div className="max-w-7xl mx-auto px-4 py-16 md:py-24 relative">
           <div className="max-w-2xl">
             <div className="mb-6">
               <img src="/logo.png" alt="Eléctrica San Miguel" className="h-16 w-auto" />
             </div>
-            <span className="inline-block px-3 py-1 bg-brand/10 text-brand text-xs font-semibold rounded-full mb-4 border border-brand/20 backdrop-blur-sm">
+            <span className="inline-block px-3 py-1 bg-white/15 text-white text-xs font-semibold rounded-full mb-4 border border-white/20 backdrop-blur-sm">
               50 años de experiencia
             </span>
             <h1 className="text-3xl md:text-5xl font-extrabold text-white leading-tight tracking-tight">
@@ -71,7 +71,7 @@ export default async function HomePage() {
               <span className="text-brand"> material eléctrico</span> de confianza
             </h1>
             <p className="mt-4 text-gray-300 text-lg max-w-lg">
-              Más de 25,000 productos de las mejores marcas. Envíos a toda la República, atención personalizada y precios de distribuidor.
+              Más de 25,000 productos de las mejores marcas. Envío gratis en CDMX y área metropolitana, atención personalizada y precios de distribuidor.
             </p>
             <div className="flex flex-wrap gap-3 mt-8">
               <Link
@@ -111,11 +111,9 @@ export default async function HomePage() {
       {/* Benefits bar */}
       <section className="bg-gray-50 border-y border-gray-100">
         <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { icon: Truck, title: "Envío gratis", desc: "En compras +$2,500" },
-              { icon: HeadphonesIcon, title: "Asesoría técnica", desc: "Equipo especializado" },
-              { icon: CreditCard, title: "Pago seguro", desc: "Múltiples métodos" },
+              { icon: Truck, title: "Envío gratis", desc: "CDMX y área metropolitana" },
               { icon: Award, title: "Marcas originales", desc: "Garantía de fábrica" },
             ].map(({ icon: Icon, title, desc }) => (
               <div key={title} className="flex items-center gap-3">
@@ -200,6 +198,33 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* CTA */}
+      <section className="bg-gradient-to-r from-navy-dark to-navy">
+        <div className="max-w-7xl mx-auto px-4 py-12 text-center">
+          <h2 className="text-2xl md:text-3xl font-bold text-white">
+            ¿Necesitas una cotización especial?
+          </h2>
+          <p className="text-white/70 mt-2 max-w-md mx-auto">
+            Precios de mayoreo para proyectos, instaladores y empresas constructoras
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 mt-6">
+            <a
+              href="https://wa.me/525517896003"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-6 py-3 bg-[#25D366] text-white font-semibold rounded-xl hover:opacity-90 transition-opacity"
+            >
+              Cotizar por WhatsApp
+            </a>
+            <Link
+              href="/contacto"
+              className="px-6 py-3 bg-white/10 text-white font-semibold rounded-xl hover:bg-white/20 transition-colors border border-white/10"
+            >
+              Formulario de contacto
+            </Link>
+          </div>
+        </div>
+      </section>
       {/* Calculators */}
       <section className="bg-gray-50 py-12">
         <div className="max-w-7xl mx-auto px-4">
@@ -229,33 +254,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="bg-gradient-to-r from-dark to-dark-800">
-        <div className="max-w-7xl mx-auto px-4 py-12 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold text-white">
-            ¿Necesitas una cotización especial?
-          </h2>
-          <p className="text-gray-400 mt-2 max-w-md mx-auto">
-            Precios de mayoreo para proyectos, instaladores y empresas constructoras
-          </p>
-          <div className="flex flex-wrap justify-center gap-3 mt-6">
-            <a
-              href="https://wa.me/525517896003"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-[#25D366] text-white font-semibold rounded-xl hover:opacity-90 transition-opacity"
-            >
-              Cotizar por WhatsApp
-            </a>
-            <Link
-              href="/contacto"
-              className="px-6 py-3 bg-white/10 text-white font-semibold rounded-xl hover:bg-white/20 transition-colors border border-white/10"
-            >
-              Formulario de contacto
-            </Link>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

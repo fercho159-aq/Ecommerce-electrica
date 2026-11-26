@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/store/cart";
+import { useFavorites } from "@/store/favorites";
+import { HOURS } from "@/lib/contact";
 import { getCartQuoteUrl } from "@/data/products";
 import ProductImage from "@/components/ProductImage";
 import {
-  ShoppingCart, Menu, X, Search, Phone, ChevronDown,
-  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, Wrench, FileText, Mail, Home, Calculator
+  ShoppingCart, Menu, X, Search, Phone, ChevronDown, Heart, User,
+  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, Wrench, FileText, Home
 } from "lucide-react";
 
 const navLinks = [
@@ -23,9 +25,7 @@ const navLinks = [
       { href: "/productos?cat=herramientas", label: "Herramientas", icon: Wrench },
     ],
   },
-  { href: "/calculadoras", label: "Calculadoras", icon: Calculator },
   { href: "/catalogos", label: "Catálogos", icon: FileText },
-  { href: "/blog", label: "Blog", icon: Mail },
   { href: "/contacto", label: "Contacto", icon: Phone },
 ];
 
@@ -39,18 +39,21 @@ export default function Header() {
   // persist hidrata desde localStorage: en SSR/primer render el conteo es 0
   const itemCount = mounted ? cart.totalItems() : 0;
   const items = mounted ? cart.items : [];
+  const favCount = useFavorites((f) => f.ids.length);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => setIsAdmin(document.cookie.includes("esm_admin_ui=1")), []);
 
   return (
     <>
       {/* Top bar */}
-      <div className="bg-dark text-white text-xs py-1.5 overflow-hidden">
+      <div className="bg-navy-dark text-white text-xs py-1.5 overflow-hidden">
         <div className="flex items-center justify-center gap-6 animate-pulse">
           <span className="flex items-center gap-1.5">
             <Phone className="w-3 h-3" />
             55 1789 6003
           </span>
-          <span className="hidden md:inline text-gray-400">|</span>
-          <span className="hidden md:inline">Atención Lun-Vie 8:00-18:00, Sáb 9:00-14:00</span>
+          <span className="hidden md:inline text-white/40">|</span>
+          <span className="hidden md:inline">Atención {HOURS}</span>
         </div>
       </div>
 
@@ -138,6 +141,30 @@ export default function Header() {
               </svg>
               WhatsApp
             </a>
+
+            {/* Login */}
+            <Link
+              href="/admin"
+              className="flex items-center gap-1.5 p-2 sm:px-3 text-sm font-medium text-gray-600 hover:text-brand hover:bg-brand-50 rounded-lg transition-colors"
+            >
+              <User className="w-5 h-5" />
+              <span className="hidden sm:inline">{isAdmin ? "Panel" : "Iniciar sesión"}</span>
+            </Link>
+
+            {/* Favoritos */}
+            <Link
+              href="/favoritos"
+              aria-label="Favoritos"
+              title="Favoritos"
+              className="relative p-2 text-gray-600 hover:text-brand hover:bg-brand-50 rounded-lg transition-colors"
+            >
+              <Heart className="w-5 h-5" />
+              {mounted && favCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-navy text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                  {favCount}
+                </span>
+              )}
+            </Link>
 
             {/* Cart */}
             <button
@@ -239,7 +266,7 @@ export default function Header() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium line-clamp-2">{item.name}</p>
-                        <p className="text-xs text-gray-500">{item.brand} · SKU {item.sku}</p>
+                        <p className="text-xs text-gray-500">{item.brand} · Código {item.sku}</p>
                         <div className="flex items-center gap-2 mt-1.5">
                           <button
                             onClick={() => cart.updateQuantity(item.id, item.quantity - 1)}

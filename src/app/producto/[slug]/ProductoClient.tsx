@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Shield, MessageCircle, Minus, Plus, Heart, ClipboardList } from "lucide-react";
+import { ChevronRight, Shield, MessageCircle, Minus, Plus, ClipboardList, FileDown } from "lucide-react";
 import { getQuoteUrl, productCode, type Product, type Category } from "@/data/products";
 import { useCart } from "@/store/cart";
-import ProductCard from "@/components/ProductCard";
+import ProductCard, { FavoriteButton } from "@/components/ProductCard";
+import StatusDot from "@/components/StatusDot";
 import ProductImage from "@/components/ProductImage";
 import { flyToCart } from "@/lib/flyToCart";
 import { useState } from "react";
@@ -13,6 +14,7 @@ type Props = { product: Product; category?: Category; variants: Product[]; relat
 
 export default function ProductoClient({ product, category, variants, related }: Props) {
   const [quantity, setQuantity] = useState(1);
+  const [imgIdx, setImgIdx] = useState(0);
   const cart = useCart();
 
 
@@ -48,10 +50,11 @@ export default function ProductoClient({ product, category, variants, related }:
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Image */}
+        <div>
         <div data-product-image className="bg-gray-50 rounded-2xl aspect-square flex items-center justify-center relative overflow-hidden">
           <ProductImage
-            key={product.id}
-            src={product.images[0]}
+            key={product.id + imgIdx}
+            src={product.images[imgIdx]}
             alt={product.name}
             className="w-full h-full object-contain p-8"
             fallbackClassName="w-32 h-32 text-gray-200"
@@ -62,6 +65,21 @@ export default function ProductoClient({ product, category, variants, related }:
             </span>
           )}
         </div>
+        {product.images.length > 1 && (
+          <div className="flex gap-2 mt-3 overflow-x-auto">
+            {product.images.map((src, i) => (
+              <button
+                key={src}
+                onClick={() => setImgIdx(i)}
+                aria-label={`Foto ${i + 1}`}
+                className={`w-16 h-16 shrink-0 bg-gray-50 rounded-lg border-2 overflow-hidden ${i === imgIdx ? "border-brand" : "border-transparent hover:border-gray-300"}`}
+              >
+                <ProductImage src={src} alt="" className="w-full h-full object-contain p-1" fallbackClassName="w-6 h-6 text-gray-200" />
+              </button>
+            ))}
+          </div>
+        )}
+        </div>
 
         {/* Details */}
         <div>
@@ -69,7 +87,10 @@ export default function ProductoClient({ product, category, variants, related }:
           <h1 className="text-2xl md:text-3xl font-bold text-dark mt-1">{product.name}</h1>
 
           <div className="flex items-center gap-2 mt-2">
-            <span className="text-xs text-gray-400">SKU: {product.sku}</span>
+            <StatusDot status={product.status} />
+            <span className="text-xs text-gray-400">
+              {product.sku && <>SKU: {product.sku} · </>}Modelo: {product.model}
+            </span>
           </div>
 
           {/* Price */}
@@ -136,9 +157,7 @@ export default function ProductoClient({ product, category, variants, related }:
               <ClipboardList className="w-5 h-5" />
               Agregar a cotización
             </button>
-            <button aria-label="Favorito" className="p-3 border border-gray-200 rounded-xl hover:border-brand hover:text-brand transition-colors">
-              <Heart className="w-5 h-5" />
-            </button>
+            <FavoriteButton id={product.id} className="w-12 h-12 p-3 border border-gray-200 rounded-xl hover:border-brand hover:text-brand transition-colors" />
           </div>
 
           {/* Trust badges */}
@@ -155,6 +174,22 @@ export default function ProductoClient({ product, category, variants, related }:
             ))}
           </div>
 
+          {product.datasheets.length > 0 && (
+            <div className="mt-8">
+              <h2 className="text-lg font-bold text-dark mb-3">Fichas técnicas</h2>
+              <ul className="space-y-2">
+                {product.datasheets.map((d) => (
+                  <li key={d.url}>
+                    <a href={d.url} target="_blank" rel="noopener noreferrer" download
+                      className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline">
+                      <FileDown className="w-4 h-4" /> {d.label || "Ficha técnica"} (PDF)
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Specs */}
           <div className="mt-8">
             <h2 className="text-lg font-bold text-dark mb-3">Especificaciones</h2>
@@ -167,6 +202,13 @@ export default function ProductoClient({ product, category, variants, related }:
               ))}
             </div>
           </div>
+
+          {product.longDescription && (
+            <div className="mt-8">
+              <h2 className="text-lg font-bold text-dark mb-3">Descripción</h2>
+              <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{product.longDescription}</p>
+            </div>
+          )}
         </div>
       </div>
 

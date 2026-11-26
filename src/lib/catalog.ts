@@ -40,6 +40,7 @@ async function query(where: string, params: unknown[] = [], tail = ""): Promise<
 }
 
 export const getAllProducts = () => query("");
+export const getProductsByIds = (ids: string[]) => query("id = any($1::text[])", [ids]);
 export const getFeaturedProducts = () => query("where featured");
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {

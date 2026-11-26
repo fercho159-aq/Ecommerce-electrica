@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { HOURS } from "@/lib/contact";
 import { ChevronRight, MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from "lucide-react";
 
 export default function ContactoPage() {
@@ -99,7 +100,7 @@ export default function ContactoPage() {
               </li>
               <li className="flex items-start gap-2">
                 <Clock className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                <span>Lun-Vie 8:00-18:00, Sáb 9:00-14:00</span>
+                <span>{HOURS}</span>
               </li>
             </ul>
           </div>
