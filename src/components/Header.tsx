@@ -9,7 +9,7 @@ import { getCartQuoteUrl } from "@/data/products";
 import ProductImage from "@/components/ProductImage";
 import {
   ShoppingCart, Menu, X, Search, Phone, ChevronDown, Heart, User,
-  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, Wrench, FileText, Home
+  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, FileText, Home
 } from "lucide-react";
 
 const navLinks = [
@@ -17,12 +17,11 @@ const navLinks = [
   {
     href: "/productos", label: "Productos", icon: Zap,
     children: [
-      { href: "/productos?cat=cables-conductores", label: "Cables y Conductores", icon: Zap },
       { href: "/productos?cat=iluminacion", label: "Iluminación", icon: Lightbulb },
-      { href: "/productos?cat=canalizacion", label: "Canalización", icon: PipetteIcon },
-      { href: "/productos?cat=interruptores-contactos", label: "Interruptores y Contactos", icon: ToggleLeft },
-      { href: "/productos?cat=tableros-proteccion", label: "Tableros y Protección", icon: Shield },
-      { href: "/productos?cat=herramientas", label: "Herramientas", icon: Wrench },
+      { href: "/productos?cat=placas-apagadores-contactos", label: "Placas, apagadores y contactos", icon: ToggleLeft },
+      { href: "/productos?cat=cables-conductores", label: "Cables y conductores", icon: Zap },
+      { href: "/productos?cat=canalizacion-tuberia", label: "Canalización y tubería", icon: PipetteIcon },
+      { href: "/productos?cat=control-distribucion", label: "Control y distribución", icon: Shield },
     ],
   },
   { href: "/catalogos", label: "Catálogos", icon: FileText },

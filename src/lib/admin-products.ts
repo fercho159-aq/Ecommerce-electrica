@@ -5,16 +5,10 @@ import type { Pool, PoolClient } from "pg";
 import type { Product } from "@/data/products";
 import type { CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
 import { DEFAULT_ORDER, pool, toProduct } from "@/lib/catalog";
+import { TAXONOMY } from "@/data/taxonomy";
 import { isUrl, validateProductInput, type Taxonomy } from "@/lib/excel-import";
 
-// TODO: cambiar por TAXONOMY de src/data/taxonomy.ts cuando llegue (agente de taxonomía).
-export const TAXONOMY_SLUGS: Taxonomy = {
-  iluminacion: ["focos", "tubos-balastros-drivers", "iluminacion-interior", "iluminacion-exterior", "industrial-comercial", "emergencia-senalizacion"],
-  "placas-apagadores-contactos": ["apagadores-placas-contactos", "contactos-clavijas-industriales"],
-  "cables-conductores": ["cable-thw-thhw", "cable-uso-rudo", "cable-duplex", "cable-desnudo", "cable-multiplex", "datos-telecom", "accesorios-cable"],
-  "canalizacion-tuberia": ["tuberia-conduit", "poliductos-flexible", "canaletas-ductos", "charolas-portacables", "cajas-condulets", "conectores-accesorios"],
-  "control-distribucion": ["interruptores-centros-carga", "tableros-gabinetes", "bases-medidores", "transformadores", "proteccion-electrica"],
-};
+export const TAXONOMY_SLUGS: Taxonomy = Object.fromEntries(TAXONOMY.map((c) => [c.slug, c.subcategories.map((s) => s.slug)]));
 
 export class AdminError extends Error {
   constructor(public status: number, message: string, public field?: string) { super(message); }
