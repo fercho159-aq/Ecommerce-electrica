@@ -16,7 +16,13 @@ SIGLAS = {"THW", "THHW", "AWG", "PVC", "LED", "UTP", "STP", "CAT", "RJ45", "PIR"
           "DC", "IP", "NEMA", "UL", "CA", "CD", "HDMI", "USB", "TV", "RU", "UR", "ABS", "EMT", "IMC", "GFCI", "IG", "PP",
           "HID", "T5", "T8", "T12", "II", "III", "IV", "AISI", "INOX", "NOM", "CFE", "SA", "CV", "EZ", "GC", "CSNC"}
 MENORES = {"DE", "DEL", "LA", "EL", "LOS", "LAS", "Y", "A", "EN", "CON", "SIN", "PARA", "POR", "O", "AL", "X"}
-MARCAS = {"3M": "3M", "AMP": "AMP"}
+MARCAS = {"3M": "3M", "AMP": "AMP", "ATG": "ATG", "IUSA": "IUSA", "GESA": "GESA", "TECNO-LITE": "Tecnolite", "SQUARED": "Square D",
+          "HUBELL": "Hubbell", "HUBELL ILUMINACION": "Hubbell", "JACH ILUMINACIONN": "Jach Iluminación", "MAZZETTI ILUMINACION": "Mazzetti Iluminación",
+          "AVALCON ILUMINACION": "Avalcon Iluminación", "KLEIN": "Klein Tools", "M.H.MILLAN": "M.H. Millan", "SIMON ILUMINACION": "Simon",
+          "BTICINO": "Bticino", "TELEMECANIQUE": "Telemecanique", "ORGSA": "Orgsa",
+          # no son marcas reales: son rubros o vacios
+          "": "", "GENÉRICA": "", "VARIOS": "", "FOCOS VARIOS": "", "ALAMBRES PROCESADOS": "", "PILA": "", "PELDAÑOS": "", "FLEXI GUIA": "",
+          "DISTRIBUIDORA DE ILUMINACION": ""}
 
 
 def limpia(s):
@@ -25,7 +31,7 @@ def limpia(s):
 
 
 def norm_modelo(m):
-    return re.sub(r"[\s\-_]+", "", limpia(m).upper())
+    return re.sub(r"[\s\-_./]+", "", limpia(m).upper())
 
 
 def sin_acentos(s):
@@ -53,7 +59,7 @@ def titulo(s):
 
 def titulo_marca(b):
     b = limpia(b)
-    return MARCAS.get(b.upper()) or b.title()
+    return MARCAS[b.upper()] if b.upper() in MARCAS else b.title()
 
 
 def slugify(s):
@@ -77,36 +83,53 @@ def carga_mapa():
     return json.load(open(os.path.join(HERE, "linea-categoria.json")))
 
 
-def categoriza(linea, nombre, mapa):
-    """-> (categoria, subcategoria) o None si la linea no esta en el mapa."""
+def resuelve(linea, nombre, mapa):
+    """-> (categoria, subcategoria, via) con via en global|regla|default; None si la linea no esta en el mapa;
+    ('', '', 'ignorar') si la linea se excluye."""
     n = sin_acentos(limpia(nombre)).upper()
     for rx, c, s in mapa["global"]:
         if re.search(rx, n):
-            return c, s
+            return c, s, "global"
     ent = mapa["lineas"].get(limpia(linea).upper())
     if not ent:
         return None
-    for rx, c, s in ent.get("reglas", []):
-        if re.search(rx, n):
-            return c, s
-    return tuple(ent["default"])
+    if ent.get("ignorar"):
+        return "", "", "ignorar"
+    for r in ent.get("reglas", []):
+        for rx, c, s in (mapa["conjuntos"][r[1:]] if isinstance(r, str) else [r]):
+            if re.search(rx, n):
+                return c, s, "regla"
+    return ent["default"][0], ent["default"][1], "default"
+
+
+def categoriza(linea, nombre, mapa):
+    """-> (categoria, subcategoria) o None si la linea no esta en el mapa."""
+    r = resuelve(linea, nombre, mapa)
+    return r and r[:2]
 
 
 def prepara(rows, mapa):
     """Devuelve (lista de articulos, stats). Cada fila: [cat, art, nombre, linea, modelo, marca, present, clase, prov, estatus]."""
-    st = {"malformados": 0, "sin_nombre": 0, "sin_categoria": [], "duplicados": 0}
+    st = {"malformados": 0, "sin_nombre": 0, "sin_nombre_activos": 0, "no_estandar": 0, "ignoradas": 0, "sin_categoria": [], "duplicados": 0, "via": {}}
     por_art = {}
     for r in rows:
         if len(r) < 10 or not limpia(r[1]).isdigit():
             st["malformados"] += 1
             continue
-        art, nombre = limpia(r[1]), limpia(r[2])
+        art, nombre = limpia(r[1]), re.sub(r"\s+", " ", limpia(r[2]))
+        if limpia(r[7]) != "Estándar":  # servicios, otros cargos, no inventariable
+            st["no_estandar"] += 1
+            continue
         if len(nombre) < 3:  # nombres basura como "1"
             st["sin_nombre"] += 1
+            st["sin_nombre_activos"] += limpia(r[9]).lower() == "activo"
             continue
         activo = limpia(r[9]).lower() == "activo"
-        cat = categoriza(r[3], nombre, mapa)
-        if activo and not cat:
+        res = resuelve(r[3], nombre, mapa)
+        if res and res[2] == "ignorar":
+            st["ignoradas"] += 1
+            continue
+        if activo and not res:
             st["sin_categoria"].append((limpia(r[3]), nombre))
             continue
         marca = titulo_marca(r[5])
@@ -114,10 +137,13 @@ def prepara(rows, mapa):
         nom = titulo(nombre)
         if art in por_art:
             st["duplicados"] += 1
+        if activo:
+            k = (limpia(r[3]).upper(), res[2])
+            st["via"][k] = st["via"].get(k, 0) + 1
         por_art[art] = dict(
             art=art, modelo=limpia(r[4]), modelo_norm=norm_modelo(r[4]), name=nom,
             desc=f"{nom}. Marca {marca}." if marca else f"{nom}.", brand=marca,
-            cat=cat[0] if cat else "", sub=cat[1] if cat else "",
+            cat=res[0] if res else "", sub=res[1] if res else "",
             specs=json.dumps({"Presentación": pres} if pres and pres.lower() not in ("genérica", "generica") else {}, ensure_ascii=False),
             activo="t" if activo else "f")
     return list(por_art.values()), st
@@ -129,7 +155,7 @@ SQL = r"""
 \set ON_ERROR_STOP on
 BEGIN;
 CREATE TEMP TABLE stg (art text, modelo text, modelo_norm text, name text, descr text, brand text, cat text, sub text, specs jsonb, activo boolean);
-COPY stg FROM STDIN WITH (FORMAT csv);
+COPY stg FROM STDIN WITH (FORMAT csv, FORCE_NOT_NULL (modelo, modelo_norm, brand));
 %(data)s\.
 -- 1. inactivos: solo desactiva si ya existe
 WITH x AS (UPDATE products p SET active=false, updated_at=now() FROM stg s
@@ -152,7 +178,7 @@ WITH x AS (UPDATE products p SET
 -- 3. cruce por modelo normalizado con productos sin sku (uno a uno)
 WITH c AS (
   SELECT DISTINCT ON (p.id) p.id, s.art, s.brand FROM stg s JOIN products p
-    ON p.sku IS NULL AND length(s.modelo_norm)>=3 AND regexp_replace(upper(p.model),'[\s\-_]+','','g')=s.modelo_norm
+    ON p.sku IS NULL AND length(s.modelo_norm)>=3 AND regexp_replace(upper(p.model),'[\s\-_./]+','','g')=s.modelo_norm
   WHERE s.activo AND NOT EXISTS (SELECT 1 FROM products q WHERE q.sku=s.art) ORDER BY p.id, s.art),
  c2 AS (SELECT DISTINCT ON (art) * FROM c ORDER BY art, id),
  x AS (UPDATE products p SET sku=c2.art, brand=CASE WHEN p.brand='' THEN c2.brand ELSE p.brand END, updated_at=now()
@@ -206,12 +232,30 @@ def self_test():
     assert categoriza("CONDUMEX", "ROLLO CABLE TF-LS-20", m)[1] == "cable-thw-thhw"
     assert categoriza("LIVING LIGHT", "Placa", m)[0] == "placas-apagadores-contactos"
     assert categoriza("NOEXISTE", "x", m) is None
+    assert categoriza(" COOPER WIRING DEVICES ", "Clavija Hart-Lock 3P4H Nema L14-20", m)[1] == "contactos-clavijas-industriales"
+    assert categoriza("COOPER WIRING DEVICES", "Receptáculo Dúplex 20A Nema 5-20R", m)[1] == "apagadores-placas-contactos"
+    assert categoriza("TECNO-LITE", "LAMP LED GLOBO 4W E12", m)[1] == "focos"
+    assert categoriza("TECNO-LITE", "EXT LED 12W 100-240V", m)[1] == "iluminacion-exterior"
+    assert categoriza("SQUARED", "CENTRO DE CARGA", m)[1] == "interruptores-centros-carga"
+    assert resuelve("SERVICIOS", "Anticipos", m)[2] == "ignorar"
+    assert norm_modelo("82010-48") == norm_modelo("82010 48") == norm_modelo("82010.48") == "8201048"
+    assert titulo_marca("TECNO-LITE") == "Tecnolite" and titulo_marca("SQUARED") == "Square D" and titulo_marca("HUBELL") == "Hubbell"
+    assert titulo_marca("JACH ILUMINACIONN") == "Jach Iluminación" and titulo_marca("GENÉRICA") == ""
+
+    def slugs_ok(rs):
+        for c, s_ in ([(x[1], x[2]) for x in rs] if rs else []):
+            assert c in TAX and s_ in TAX[c], (c, s_)
     for ln, e in m["lineas"].items():  # todo slug debe ser de la taxonomía fija
+        if e.get("ignorar"):
+            continue
         assert e["default"][0] in TAX and e["default"][1] in TAX[e["default"][0]], ln
-        for _, c, s in e.get("reglas", []):
-            assert s in TAX[c], (ln, s)
-    arts, st = prepara([r, ["1", "9", "X", "MACSE", "M", "MACSE", "Genérica", "", "", "Activo"]], m)
-    assert len(arts) == 1 and st["sin_nombre"] == 1 and arts[0]["specs"] == "{}"
+        for rr in e.get("reglas", []):
+            slugs_ok(m["conjuntos"][rr[1:]] if isinstance(rr, str) else [rr])
+    for rs in list(m["conjuntos"].values()) + [m["global"]]:
+        slugs_ok(rs)
+    arts, st = prepara([r, ["1", "9", "X", "MACSE", "M", "MACSE", "Genérica", "Estándar", "", "Activo"],
+                        ["1", "10", "Anticipos", "SERVICIOS", "", "", "Genérica", "Servicio", "", "Activo"]], m)
+    assert len(arts) == 1 and st["sin_nombre"] == 1 and st["no_estandar"] == 1 and arts[0]["specs"] == "{}"
     print("self-test OK")
 
 
@@ -239,7 +283,7 @@ def main():
     print(("DRY-RUN (rollback)" if a.dry_run else "APLICADO") + f": {len(arts)} artículos leídos ({sum(x['activo'] == 't' for x in arts)} activos)")
     for k in ("cruzados", "insertados", "actualizados", "desactivados"):
         print(f"  {k}: {res.get(k, 0)}")
-    print(f"  omitidos: malformados={st['malformados']} sin_nombre={st['sin_nombre']} duplicados={st['duplicados']}")
+    print(f"  omitidos: malformados={st['malformados']} sin_nombre={st['sin_nombre']} (activos: {st['sin_nombre_activos']}) no_estandar={st['no_estandar']} duplicados={st['duplicados']}")
     print(f"  sin categoría (no importados): {len(st['sin_categoria'])}")
     for l, n in st["sin_categoria"][:10]:
         print(f"    [{l}] {n}")
