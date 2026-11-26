@@ -376,7 +376,7 @@ function ConduitCalculator() {
           ? `Hola, quiero cotizar tubo conduit de ${result.conduit.size} para ${summary}.`
           : "Hola, necesito ayuda para calcular la tubería de una instalación."
       }
-      shopHref="/productos?cat=canalizacion"
+      shopHref="/productos?cat=canalizacion-tuberia"
       shopLabel="Ver canalización"
       inputs={
         <>
