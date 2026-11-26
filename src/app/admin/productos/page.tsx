@@ -1,257 +1,163 @@
 "use client";
 
-import { useState } from "react";
-import { products as initialProducts, categories, formatPrice, Product } from "@/data/products";
-import { Plus, Search, Edit3, Trash2, X, Save, Upload } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { baseCategories } from "@/data/products";
+import type { Product, ProductListResponse, ProductStatus, StatusLabels } from "@/lib/admin-api";
+import ProductForm from "@/components/admin/ProductForm";
 
-export default function AdminProductosPage() {
-  const [productList, setProductList] = useState<Product[]>(initialProducts);
-  const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [showCSV, setShowCSV] = useState(false);
+const PAGE_SIZE = 50;
+type Cat = { slug: string; name: string; subcategories?: { slug: string; name: string }[] };
+const cats = baseCategories as Cat[];
+const sel = "px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand";
 
-  const filtered = productList.filter((p) => {
-    const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase());
-    const matchCat = !catFilter || p.category === catFilter;
-    return matchSearch && matchCat;
-  });
+export default function AdminProductsPage() {
+  const [q, setQ] = useState("");
+  const [dq, setDq] = useState("");
+  const [cat, setCat] = useState("");
+  const [sub, setSub] = useState("");
+  const [status, setStatus] = useState("");
+  const [active, setActive] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<ProductListResponse>({ items: [], total: 0 });
+  const [loading, setLoading] = useState(true);
+  const [labels, setLabels] = useState<StatusLabels | null>(null);
+  const [editing, setEditing] = useState<Product | "new" | null>(null);
 
-  const emptyProduct: Product = {
-    id: `p${Date.now()}`, name: "", slug: "", description: "", price: 0,
-    category: categories[0].slug, subcategory: "", brand: "", sku: "",
-    stock: 0, images: [], specs: {}, featured: false, isNew: false,
+  useEffect(() => {
+    fetch("/api/admin/settings/status-labels").then((r) => r.json()).then(setLabels).catch(() => null);
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => { setDq(q); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const p = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    for (const [k, v] of Object.entries({ q: dq, cat, sub, status, active })) if (v) p.set(k, v);
+    const res = await fetch(`/api/admin/products?${p}`).catch(() => null);
+    if (res?.status === 401) window.location.href = "/admin/login";
+    else if (res?.ok) setData(await res.json());
+    setLoading(false);
+  }, [dq, cat, sub, status, active, page]);
+  useEffect(() => { load(); }, [load]);
+
+  const filter = (fn: () => void) => { fn(); setPage(1); };
+  const replaceRow = (p: Product) => setData((d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? p : x)) }));
+
+  const toggleActive = async (p: Product) => {
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active: !p.active }),
+    }).catch(() => null);
+    if (res?.ok) replaceRow(await res.json());
   };
 
-  const [form, setForm] = useState<Product>(emptyProduct);
-
-  const openCreate = () => {
-    setForm({ ...emptyProduct, id: `p${Date.now()}` });
-    setCreating(true);
-    setEditing(null);
-  };
-
-  const openEdit = (p: Product) => {
-    setForm({ ...p });
-    setEditing(p);
-    setCreating(false);
-  };
-
-  const closeForm = () => { setEditing(null); setCreating(false); };
-
-  const saveProduct = () => {
-    const slug = form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    const updated = { ...form, slug };
-    if (creating) {
-      setProductList([updated, ...productList]);
-    } else {
-      setProductList(productList.map((p) => (p.id === updated.id ? updated : p)));
-    }
-    closeForm();
-  };
-
-  const deleteProduct = (id: string) => {
-    setProductList(productList.filter((p) => p.id !== id));
-  };
-
-  const updateForm = (field: keyof Product, value: unknown) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const isFormOpen = editing || creating;
+  const subs = cats.find((c) => c.slug === cat)?.subcategories;
+  const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-        <div className="flex gap-2 flex-1 w-full sm:w-auto">
-          <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input type="text" placeholder="Buscar por nombre o SKU..." value={search} onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand" />
-          </div>
-          <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand">
-            <option value="">Todas las categorías</option>
-            {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-lg font-bold text-navy">Productos <span className="text-sm font-normal text-gray-500">({data.total})</span></h1>
+        <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark">
+          <Plus className="w-4 h-4" /> Nuevo producto
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por SKU, modelo, nombre o marca" className={`${sel} w-full pl-9`} />
+        </div>
+        <select value={cat} onChange={(e) => filter(() => { setCat(e.target.value); setSub(""); })} className={sel}>
+          <option value="">Todas las categorías</option>
+          {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        </select>
+        {subs && (
+          <select value={sub} onChange={(e) => filter(() => setSub(e.target.value))} className={sel}>
+            <option value="">Todas las subcategorías</option>
+            {subs.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
           </select>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => setShowCSV(!showCSV)} className="px-3 py-2 border border-gray-200 text-sm rounded-xl hover:bg-gray-50 flex items-center gap-1.5">
-            <Upload className="w-4 h-4" /> CSV
-          </button>
-          <button onClick={openCreate} className="px-4 py-2 bg-brand text-white text-sm font-semibold rounded-xl hover:bg-brand-dark flex items-center gap-1.5">
-            <Plus className="w-4 h-4" /> Nuevo producto
-          </button>
-        </div>
+        )}
+        <select value={status} onChange={(e) => filter(() => setStatus(e.target.value))} className={sel}>
+          <option value="">Todos los estados</option>
+          {(["linea", "pedido", "descontinuado"] as ProductStatus[]).map((s) => <option key={s} value={s}>{labels?.[s].label ?? s}</option>)}
+        </select>
+        <select value={active} onChange={(e) => filter(() => setActive(e.target.value))} className={sel}>
+          <option value="">Activos e inactivos</option>
+          <option value="1">Solo activos</option>
+          <option value="0">Solo inactivos</option>
+        </select>
       </div>
 
-      {/* CSV info */}
-      {showCSV && (
-        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-          <h3 className="font-semibold text-blue-800 text-sm mb-2">Carga masiva por CSV</h3>
-          <p className="text-xs text-blue-700 mb-2">Formato requerido: nombre, descripcion, precio, categoria, subcategoria, marca, sku, stock</p>
-          <div className="flex gap-2">
-            <label className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg cursor-pointer hover:bg-blue-700">
-              <input type="file" accept=".csv" className="hidden" onChange={() => alert("Demo: La carga CSV se conectará a la base de datos en producción")} />
-              Seleccionar archivo CSV
-            </label>
-            <button onClick={() => setShowCSV(false)} className="text-xs text-blue-600 hover:underline">Cerrar</button>
-          </div>
-        </div>
-      )}
-
-      {/* Product form modal */}
-      {isFormOpen && (
-        <>
-          <div className="fixed inset-0 bg-black/40 z-50" onClick={closeForm} />
-          <div className="fixed inset-y-0 right-0 w-full max-w-lg bg-white z-50 shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="font-bold text-lg">{creating ? "Nuevo producto" : "Editar producto"}</h2>
-              <button onClick={closeForm}><X className="w-5 h-5" /></button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Nombre *</label>
-                <input type="text" value={form.name} onChange={(e) => updateForm("name", e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" placeholder="Cable THW 12 AWG" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Precio *</label>
-                  <input type="number" value={form.price} onChange={(e) => updateForm("price", Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Precio anterior</label>
-                  <input type="number" value={form.comparePrice || ""} onChange={(e) => updateForm("comparePrice", e.target.value ? Number(e.target.value) : undefined)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Descripción *</label>
-                <textarea value={form.description} onChange={(e) => updateForm("description", e.target.value)} rows={3}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Categoría *</label>
-                  <select value={form.category} onChange={(e) => updateForm("category", e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand">
-                    {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Subcategoría</label>
-                  <input type="text" value={form.subcategory} onChange={(e) => updateForm("subcategory", e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Marca *</label>
-                  <input type="text" value={form.brand} onChange={(e) => updateForm("brand", e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" placeholder="Condumex" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">SKU *</label>
-                  <input type="text" value={form.sku} onChange={(e) => updateForm("sku", e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" placeholder="CDX-THW12-100" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Stock *</label>
-                <input type="number" value={form.stock} onChange={(e) => updateForm("stock", Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand" />
-              </div>
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={form.featured || false} onChange={(e) => updateForm("featured", e.target.checked)} className="rounded text-brand focus:ring-brand" />
-                  Producto destacado
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={form.isNew || false} onChange={(e) => updateForm("isNew", e.target.checked)} className="rounded text-brand focus:ring-brand" />
-                  Nuevo
-                </label>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Imagen del producto</label>
-                <div className="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center hover:border-brand/30 transition-colors cursor-pointer">
-                  <Upload className="w-6 h-6 text-gray-400 mx-auto mb-2" />
-                  <p className="text-xs text-gray-500">Arrastra una imagen o haz clic para subir</p>
-                  <p className="text-[10px] text-gray-400 mt-1">JPG, PNG, WebP (max 2MB)</p>
-                </div>
-              </div>
-            </div>
-            <div className="p-4 border-t flex gap-2">
-              <button onClick={closeForm} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm font-medium hover:bg-gray-50">
-                Cancelar
-              </button>
-              <button onClick={saveProduct} className="flex-1 py-2.5 bg-brand text-white rounded-xl text-sm font-semibold hover:bg-brand-dark flex items-center justify-center gap-1.5">
-                <Save className="w-4 h-4" /> {creating ? "Crear producto" : "Guardar cambios"}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        <div className="p-4 border-b border-gray-100">
-          <span className="text-sm text-gray-500">{filtered.length} productos</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="text-left px-4 py-2.5 font-semibold text-gray-600">Producto</th>
-                <th className="text-left px-4 py-2.5 font-semibold text-gray-600">SKU</th>
-                <th className="text-left px-4 py-2.5 font-semibold text-gray-600">Precio</th>
-                <th className="text-left px-4 py-2.5 font-semibold text-gray-600">Stock</th>
-                <th className="text-left px-4 py-2.5 font-semibold text-gray-600">Categoría</th>
-                <th className="text-right px-4 py-2.5 font-semibold text-gray-600">Acciones</th>
+      <div className={`bg-white border border-gray-200 rounded-2xl overflow-x-auto ${loading ? "opacity-60" : ""}`}>
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-xs text-gray-500 text-left">
+            <tr>
+              <th className="p-3 w-14"></th>
+              <th className="p-3">SKU</th>
+              <th className="p-3">Modelo</th>
+              <th className="p-3">Nombre</th>
+              <th className="p-3">Marca</th>
+              <th className="p-3">Categoría</th>
+              <th className="p-3">Estado</th>
+              <th className="p-3">Activo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((p) => (
+              <tr key={p.id} onClick={() => setEditing(p)} className={`border-t border-gray-100 cursor-pointer hover:bg-gray-50 ${p.active ? "" : "text-gray-400"}`}>
+                <td className="p-2">
+                  {p.images[0] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.images[0]} alt="" className="w-10 h-10 object-contain" />}
+                </td>
+                <td className="p-3 whitespace-nowrap">{p.sku ?? "—"}</td>
+                <td className="p-3 whitespace-nowrap">{p.model}</td>
+                <td className="p-3 min-w-[220px]">{p.name}</td>
+                <td className="p-3 whitespace-nowrap">{p.brand}</td>
+                <td className="p-3 whitespace-nowrap">{p.category}{p.subcategory && <span className="text-gray-400"> / {p.subcategory}</span>}</td>
+                <td className="p-3">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full" title={labels?.[p.status].label} style={{ backgroundColor: labels?.[p.status].color ?? "#999" }} />
+                </td>
+                <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    role="switch"
+                    aria-checked={p.active}
+                    aria-label={p.active ? "Desactivar" : "Activar"}
+                    onClick={() => toggleActive(p)}
+                    className={`w-9 h-5 rounded-full relative transition-colors ${p.active ? "bg-navy" : "bg-gray-300"}`}
+                  >
+                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${p.active ? "left-[18px]" : "left-0.5"}`} />
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => (
-                <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {p.featured && <span className="w-1.5 h-1.5 bg-brand rounded-full" title="Destacado" />}
-                      <div>
-                        <span className="font-medium text-dark">{p.name}</span>
-                        <span className="block text-[10px] text-gray-400">{p.brand}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-gray-500 font-mono text-xs">{p.sku}</td>
-                  <td className="px-4 py-3">
-                    <span className="font-semibold">{p.quoteOnly ? "Cotizar" : formatPrice(p.price)}</span>
-                    {p.comparePrice && <span className="block text-[10px] text-gray-400 line-through">{formatPrice(p.comparePrice)}</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
-                      p.stock > 20 ? "bg-green/10 text-green" : p.stock > 0 ? "bg-orange/10 text-orange" : "bg-red-50 text-brand"
-                    }`}>{p.stock}</span>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{categories.find((c) => c.slug === p.category)?.name || p.category}</td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEdit(p)} className="p-1.5 text-gray-400 hover:text-brand hover:bg-brand-50 rounded-lg" title="Editar">
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => deleteProduct(p.id)} className="p-1.5 text-gray-400 hover:text-brand hover:bg-brand-50 rounded-lg" title="Eliminar">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+            {!loading && data.items.length === 0 && (
+              <tr><td colSpan={8} className="p-8 text-center text-gray-500">Sin resultados</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-gray-600">
+        <span>Página {page} de {pages}</span>
+        <div className="flex gap-2">
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg disabled:opacity-40">Anterior</button>
+          <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg disabled:opacity-40">Siguiente</button>
         </div>
       </div>
+
+      {editing && (
+        <ProductForm
+          key={editing === "new" ? "new" : editing.id}
+          product={editing === "new" ? null : editing}
+          labels={labels}
+          onClose={() => setEditing(null)}
+          onSaved={(p) => { setEditing(null); if (editing === "new") load(); else replaceRow(p); }}
+        />
+      )}
     </div>
   );
 }
