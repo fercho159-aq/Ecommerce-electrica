@@ -13,16 +13,21 @@ alter table products
 
 -- Hasta hoy `sku` guardaba el código del fabricante. Pasa a `model`;
 -- `sku` queda para el SKU interno de Eléctrica San Miguel (lo llena import_articulos.py).
-update products set model = sku where model is null;
-alter table products alter column sku drop not null;
-update products set sku = null where sku = model;
+-- Solo la primera vez (antes de existir settings): repetirlo borraría SKUs capturados después.
+do $$ begin
+  if to_regclass('public.settings') is null then
+    update products set model = sku where model is null;
+    alter table products alter column sku drop not null;
+    update products set sku = null where sku = model;
+    -- Punto 1: productos de muestra (no enviados por el cliente) quedan ocultos, no borrados.
+    update products set active = false
+      where source = 'seed' and brand not in ('Tecnolite', 'Simon');
+  end if;
+end $$;
 
 create index if not exists products_model_idx on products (model);
 create index if not exists products_active_idx on products (active);
 
--- Punto 1: productos de muestra (no enviados por el cliente) quedan ocultos, no borrados.
-update products set active = false
-  where source = 'seed' and brand not in ('Tecnolite', 'Simon');
 
 create table if not exists settings (
   key text primary key,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, SlidersHorizontal, ChevronRight, ChevronDown, X } from "lucide-react";
 import type { Product, Category } from "@/data/products";
-import { TAXONOMY, PAGE_SIZE, filterParam, type TaxFilter } from "@/data/taxonomy";
+import { TAXONOMY, MAX_LIMIT, PAGE_SIZE, filterParam, type TaxFilter } from "@/data/taxonomy";
 import type { FacetOption } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
 
@@ -218,7 +218,10 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>
-              {products.length < total && (
+              {products.length < total && state.limit >= MAX_LIMIT && (
+                <p className="mt-8 text-center text-sm text-gray-500">Usa los filtros o la búsqueda para ver los {total - products.length} productos restantes.</p>
+              )}
+              {products.length < total && state.limit < MAX_LIMIT && (
                 <div className="mt-8 text-center">
                   <button
                     onClick={() => startTransition(() => router.replace(toHref({ ...state, limit: state.limit + PAGE_SIZE }), { scroll: false }))}

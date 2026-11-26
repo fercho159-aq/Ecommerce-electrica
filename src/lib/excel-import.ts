@@ -6,7 +6,7 @@ import type { ImportError, ImportReport, ProductInput } from "@/lib/admin-api";
 export type Taxonomy = Record<string, string[]>;
 
 const STATUSES = ["linea", "pedido", "descontinuado"];
-export const isUrl = (s: unknown) => typeof s === "string" && /^(\/[^/\\]|https:\/\/)/.test(s);
+export const isUrl = (s: unknown) => typeof s === "string" && /^(\/[^/\\\s]|https:\/\/)\S*$/.test(s);
 
 type Result = { ok: true; data: ProductInput } | { ok: false; error: string; field: string };
 type Cat = { category: string; subcategory: string };
@@ -103,7 +103,7 @@ export function parseSpecs(s: string): Record<string, string> {
   }
   return out;
 }
-export const formatSpecs = (specs: Record<string, string>) => Object.entries(specs).map(([k, v]) => `${k}: ${v}`).join("; ");
+export const formatSpecs = (specs: Record<string, string>) => Object.entries(specs).map(([k, v]) => `${k}: ${v.replaceAll(";", ",")}`).join("; "); // ";" separa specs
 
 /** "si"/"sí"/"no" (sin importar mayúsculas). */
 export function parseBool(s: string): boolean {
@@ -114,6 +114,14 @@ export function parseBool(s: string): boolean {
 }
 
 const fileLabel = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || url);
+/** "Etiqueta=url" o solo "url" (la etiqueta sale del nombre del archivo). */
+export function parseDatasheet(item: string) {
+  const i = item.indexOf("=");
+  const label = i > 0 ? item.slice(0, i).trim() : "";
+  if (label && !label.startsWith("/") && !label.startsWith("https://")) return { label, url: item.slice(i + 1).trim() };
+  return { label: fileLabel(item), url: item };
+}
+export const formatDatasheets = (ds: { label: string; url: string }[]) => ds.map((d) => `${d.label.replaceAll(/[=|]/g, " ")}=${d.url}`).join("|");
 
 /** Celdas no vacías → ProductInput sin validar taxonomía todavía. */
 export function cellsToInput(c: Cells): ProductInput {
@@ -134,12 +142,12 @@ export function cellsToInput(c: Cells): ProductInput {
     p.sortOrder = Number(c.orden);
   }
   if (c.imagenes) p.images = parseList(c.imagenes);
-  if (c.fichas) p.datasheets = parseList(c.fichas).map((url) => ({ label: fileLabel(url), url }));
+  if (c.fichas) p.datasheets = parseList(c.fichas).map(parseDatasheet);
   if (c.specs) p.specs = parseSpecs(c.specs);
   return p;
 }
 
-export interface Existing { id: string; active: boolean; category: string; subcategory: string }
+export interface Existing { id: string; sku?: string | null; active: boolean; category: string; subcategory: string }
 export interface ImportOp { fila: number; action: "crear" | "actualizar" | "desactivar"; id?: string; input: ProductInput }
 
 /**
@@ -164,7 +172,9 @@ export function planImport(
     const tag = `${key}:${value.toLowerCase()}`;
     if (seen.has(tag)) { err(`${key === "sku" ? "SKU" : "Modelo"} "${value}" repetido (ya está en la fila ${seen.get(tag)})`); continue; }
     seen.set(tag, fila);
-    const found = find(key, value);
+    let found = find(key, value);
+    // SKU nuevo junto a un modelo existente sin SKU → se le asigna, no se duplica.
+    if (!found.length && key === "sku" && input.model) found = find("model", input.model).filter((e) => !e.sku);
     if (found.length > 1) { err(`Modelo "${value}" corresponde a ${found.length} productos; agrega el sku para distinguirlos`); continue; }
     const current = found[0];
     const v = validateProductInput(input, { create: !current, taxonomy, current });

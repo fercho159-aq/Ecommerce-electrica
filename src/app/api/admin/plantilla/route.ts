@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import type { NextRequest } from "next/server";
 import { allProductsForExport, handle, TAXONOMY_SLUGS } from "@/lib/admin-products";
-import { COLUMNS, formatSpecs } from "@/lib/excel-import";
+import { COLUMNS, formatDatasheets, formatSpecs } from "@/lib/excel-import";
 
 const INSTRUCCIONES = [
   "Cómo usar esta plantilla",
@@ -13,7 +13,7 @@ const INSTRUCCIONES = [
   "• activo = no oculta el producto de la tienda (no se borra). activo = si lo vuelve a mostrar.",
   "• estado: linea (de línea), pedido (sobre pedido) o descontinuado (descontinuado con existencia).",
   "• activo y destacado: si / no.   orden: número entero (mayor = aparece primero).",
-  "• imagenes y fichas: URLs separadas por |  (ej. /uploads/abc.png|https://sitio.com/foto.jpg).",
+  "• imagenes y fichas: URLs separadas por |  (ej. /uploads/abc.png|https://sitio.com/foto.jpg). En fichas puedes poner etiqueta: Ficha técnica=/uploads/abc.pdf",
   "  Deben empezar con / o https://. El nombre del archivo de la ficha se usa como su título.",
   "• specs: pares Clave: valor separados por ;  (ej. Potencia: 9 W; Base: E27).",
   "• Al importar primero verás una vista previa; nada cambia hasta que presiones Aplicar.",
@@ -33,7 +33,7 @@ export const GET = (req: NextRequest) => handle(async () => {
         sku: p.sku ?? "", modelo: p.model, nombre: p.name, descripcion_corta: p.description,
         descripcion_larga: p.longDescription, marca: p.brand, categoria: p.category, subcategoria: p.subcategory,
         estado: p.status, activo: p.active ? "si" : "no", destacado: p.featured ? "si" : "no", orden: p.sortOrder,
-        imagenes: p.images.join("|"), fichas: p.datasheets.map((d) => d.url).join("|"), specs: formatSpecs(p.specs),
+        imagenes: p.images.join("|"), fichas: formatDatasheets(p.datasheets), specs: formatSpecs(p.specs),
       });
     }
   }

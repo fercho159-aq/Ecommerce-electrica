@@ -459,7 +459,7 @@ def psql(db, sql, stdin=None):
 def main(dry):
     db = os.environ.get("DATABASE_URL") or sys.exit("Falta DATABASE_URL")
     rows = json.loads(psql(db, "select coalesce(json_agg(json_build_object('id',id,'name',name,'brand',brand,'category',category,"
-                               "'subcategory',subcategory,'specs',specs,'attrs',attrs,'active',active,'source',source)),'[]') from products"))
+                               "'subcategory',subcategory,'specs',specs,'attrs',attrs,'active',active,'source',source)),'[]') from products where source is distinct from 'admin'"))
     out, counts, unclassified, changed = [], Counter(), [], 0
     for p in rows:
         cat, sub, attrs, ok = classify(p)

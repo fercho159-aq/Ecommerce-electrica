@@ -1,5 +1,5 @@
 import { getCatalogPage, getCategories } from "@/lib/catalog";
-import { BRAND_FILTER, PAGE_SIZE, TAXONOMY, filterParam } from "@/data/taxonomy";
+import { BRAND_FILTER, MAX_LIMIT, PAGE_SIZE, TAXONOMY, filterParam } from "@/data/taxonomy";
 import ProductosClient, { type CatalogState } from "./ProductosClient";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
   const filters = sub?.filters ?? [BRAND_FILTER];
   const state: CatalogState = {
     cat: cat?.slug ?? "", sub: sub?.slug ?? "", q: one("q").trim(), sort: one("orden"),
-    limit: Math.min(Math.max(Number(one("n")) || PAGE_SIZE, PAGE_SIZE), 480),
+    limit: Math.min(Math.max(Number(one("n")) || PAGE_SIZE, PAGE_SIZE), MAX_LIMIT),
     sel: Object.fromEntries(filters.map((f) => [f.attr, all(filterParam(f.attr))])),
   };
 

@@ -208,3 +208,4 @@ export const filterParam = (attr: string) => (attr === "brand" ? "marca" : attr)
 export const BRAND_FILTER = MARCA;
 /** Productos por página en /productos (el botón "Ver más" suma otra página). */
 export const PAGE_SIZE = 24;
+export const MAX_LIMIT = 480; // tope de "Ver más"; después se pide afinar con filtros
