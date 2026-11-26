@@ -7,9 +7,9 @@ export function middleware(req: NextRequest) {
   if (verifySession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
 
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  const url = new URL("/admin/login", req.url);
-  url.searchParams.set("next", pathname + search);
-  return NextResponse.redirect(url);
+  // Location relativo: tras nginx, req.url trae el host interno (localhost:3067).
+  const location = `/admin/login?next=${encodeURIComponent(pathname + search)}`;
+  return new NextResponse(null, { status: 307, headers: { Location: location } });
 }
 
 export const config = {
