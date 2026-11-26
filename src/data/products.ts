@@ -1,5 +1,6 @@
 import { whatsappUrl } from "@/lib/contact";
 import type { CartItem } from "@/store/cart";
+import { TAXONOMY } from "@/data/taxonomy";
 
 export interface Product {
   id: string;
@@ -47,16 +48,13 @@ export interface Category {
   description: string;
   icon: string;
   productCount: number;
+  subcategories?: { slug: string; name: string }[];
 }
 
-export const baseCategories: Category[] = [
-  { id: "1", name: "Cables y Conductores", slug: "cables-conductores", description: "Cables THW, THHW, uso rudo, multiconductores y más", icon: "cable", productCount: 8 },
-  { id: "2", name: "Iluminación", slug: "iluminacion", description: "LED, paneles, reflectores, luminarias industriales", icon: "lightbulb", productCount: 7 },
-  { id: "3", name: "Canalización", slug: "canalizacion", description: "Tubería conduit, charolas, canaletas y ductos", icon: "pipe", productCount: 5 },
-  { id: "4", name: "Interruptores y Contactos", slug: "interruptores-contactos", description: "Apagadores, contactos, placas decorativas", icon: "switch", productCount: 6 },
-  { id: "5", name: "Tableros y Protección", slug: "tableros-proteccion", description: "Centros de carga, interruptores termomagnéticos, fusibles", icon: "shield", productCount: 7 },
-  { id: "6", name: "Herramientas", slug: "herramientas", description: "Pinzas, desarmadores, multímetros, cintas", icon: "wrench", productCount: 7 },
-];
+export const baseCategories: Category[] = TAXONOMY.map((c, i) => ({
+  id: String(i + 1), name: c.name, slug: c.slug, description: c.description, icon: c.icon, productCount: 0,
+  subcategories: c.subcategories.map((s) => ({ slug: s.slug, name: s.name })),
+}));
 
 export function getQuoteUrl(product: Product, quantity = 1): string {
   const text = `Hola, quiero cotizar ${quantity} pza de: ${product.name} (${product.brand}, ${product.sku ? `SKU ${product.sku} · ` : ""}Modelo ${product.model})`;
