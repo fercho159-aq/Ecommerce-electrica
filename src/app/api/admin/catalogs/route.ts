@@ -4,7 +4,7 @@ import { CATALOG_FIELDS, handle, validateCatalog } from "@/lib/admin-products";
 import { pool } from "@/lib/catalog";
 
 export const GET = () => handle(async () => {
-  const { rows } = await pool.query(`select ${CATALOG_FIELDS} from catalogs order by sort_order desc, brand, id`);
+  const { rows } = await pool.query(`select ${CATALOG_FIELDS} from catalogs order by sort_order, id`);
   return NextResponse.json(rows as Catalog[]);
 });
 
