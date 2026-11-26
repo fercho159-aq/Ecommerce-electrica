@@ -191,6 +191,7 @@ export default function ProductoClient({ product, category, variants, related }:
           )}
 
           {/* Specs */}
+          {Object.keys(product.specs).length > 0 && (
           <div className="mt-8">
             <h2 className="text-lg font-bold text-dark mb-3">Especificaciones</h2>
             <div className="border border-gray-100 rounded-xl overflow-hidden">
@@ -202,6 +203,7 @@ export default function ProductoClient({ product, category, variants, related }:
               ))}
             </div>
           </div>
+          )}
 
           {product.longDescription && (
             <div className="mt-8">

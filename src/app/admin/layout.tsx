@@ -32,7 +32,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <Link href="/admin/productos">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="Eléctrica San Miguel" className="h-9 w-auto brightness-0 invert" />
+            <img src="/logo.png" alt="Eléctrica San Miguel" className="h-9 w-auto rounded-md bg-white p-1" />
           </Link>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/60" aria-label="Cerrar menú">
             <X className="w-5 h-5" />
