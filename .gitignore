@@ -45,3 +45,6 @@ take-screenshots.mjs
 
 # candidatas de scripts/scrape_images.py (trabajo temporal)
 /.image-candidates/
+
+# subidas del admin (en el VPS viven en UPLOAD_DIR)
+/uploads/

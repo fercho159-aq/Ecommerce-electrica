@@ -1,0 +1,79 @@
+// Contrato de la API del admin (/api/admin/**). Solo tipos: se puede importar desde el cliente.
+// Todas las rutas (salvo login) responden 401 {error} sin sesión. Los errores son siempre ApiError.
+import type { Datasheet, Product, ProductStatus } from "@/data/products";
+
+export type { Product, ProductStatus, Datasheet };
+
+export interface ApiError {
+  error: string;
+  /** Campo inválido, cuando aplica (nombre camelCase de ProductInput / CatalogInput). */
+  field?: string;
+}
+
+// POST /api/admin/login → 200 {ok:true} + cookies | 401 | 429
+export interface LoginRequest { email: string; password: string }
+export interface OkResponse { ok: true }
+
+// GET /api/admin/products
+export interface ProductListQuery {
+  q?: string;            // busca en sku, model, name, brand
+  cat?: string;          // slug de categoría
+  sub?: string;          // slug de subcategoría
+  status?: ProductStatus;
+  active?: "1" | "0";    // omitido = todos
+  page?: number;         // desde 1
+  pageSize?: number;     // default 50, máx 200
+}
+export interface ProductListResponse { items: Product[]; total: number }
+
+/** Body de POST (crear: name y category requeridos) y PUT (parcial: solo lo enviado). */
+export interface ProductInput {
+  sku?: string | null;
+  model?: string;
+  name?: string;
+  description?: string;
+  longDescription?: string;
+  brand?: string;
+  category?: string;
+  subcategory?: string;
+  status?: ProductStatus;
+  active?: boolean;
+  featured?: boolean;
+  isNew?: boolean;
+  sortOrder?: number;
+  images?: string[];         // URLs que empiezan con / o https://
+  datasheets?: Datasheet[];  // url igual que images
+  specs?: Record<string, string>;
+  attrs?: Record<string, string>;
+  variantGroup?: string | null;
+  variantLabel?: string | null;
+}
+// POST → 201 Product | 400 | 409 (sku repetido). PUT /[id] → 200 Product | 400 | 404 | 409.
+// GET /[id] → 200 Product | 404. No hay DELETE: desactivar = PUT {active:false}.
+
+// POST /api/admin/upload (multipart: file, kind=image|pdf) → 201 UploadResponse | 400 | 413
+export interface UploadResponse { url: string }
+
+// POST /api/admin/importar (multipart: file; ?apply=1 aplica) → 200 ImportReport | 400
+export interface ImportError { fila: number; mensaje: string }
+export interface ImportReport {
+  crear: number;
+  actualizar: number;
+  desactivar: number;
+  errores: ImportError[];
+  aplicado: boolean;
+}
+
+// GET/PUT /api/admin/settings/status-labels → StatusLabels
+export type StatusLabels = Record<ProductStatus, { label: string; color: string }>;
+
+// GET /api/admin/catalogs → Catalog[]; POST → 201 Catalog; PUT /[id] (parcial) → Catalog; DELETE /[id] → OkResponse
+export interface Catalog {
+  id: number;
+  brand: string;
+  title: string;
+  description: string;
+  file: string; // URL del PDF; "" = "Próximamente"
+  sortOrder: number;
+}
+export type CatalogInput = Partial<Omit<Catalog, "id">>;
