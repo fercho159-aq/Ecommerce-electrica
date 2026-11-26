@@ -127,7 +127,7 @@ function Layout({ inputs, results, quoteText, shopHref, shopLabel }: {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
       <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 space-y-4">{inputs}</div>
-      <div className="lg:col-span-2 bg-dark rounded-2xl p-5 sm:p-6 flex flex-col">
+      <div className="lg:col-span-2 bg-navy rounded-2xl p-5 sm:p-6 flex flex-col">
         <div className="space-y-5 flex-1">{results}</div>
         <div className="mt-6 space-y-2">
           <a
