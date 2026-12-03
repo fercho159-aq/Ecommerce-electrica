@@ -48,3 +48,5 @@ take-screenshots.mjs
 
 # subidas del admin (en el VPS viven en UPLOAD_DIR)
 /uploads/
+__pycache__/
+.claude/worktrees/

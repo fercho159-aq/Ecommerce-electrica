@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Catalog } from "@/lib/admin-api";
 import { AdminError, CATALOG_FIELDS, handle, validateCatalog } from "@/lib/admin-products";
+import { denyUnlessAdmin } from "@/lib/auth";
 import { pool } from "@/lib/catalog";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -12,6 +13,8 @@ async function catalogId(ctx: Ctx) {
 }
 
 export const PUT = (req: NextRequest, ctx: Ctx) => handle(async () => {
+  const deny = await denyUnlessAdmin();
+  if (deny) return deny;
   const id = await catalogId(ctx);
   const data = validateCatalog(await req.json().catch(() => null), false);
   const sets = Object.keys(data).map((k, i) => `${k} = $${i + 2}`);
@@ -23,6 +26,8 @@ export const PUT = (req: NextRequest, ctx: Ctx) => handle(async () => {
 });
 
 export const DELETE = (_req: NextRequest, ctx: Ctx) => handle(async () => {
+  const deny = await denyUnlessAdmin();
+  if (deny) return deny;
   const { rowCount } = await pool.query("delete from catalogs where id = $1", [await catalogId(ctx)]);
   if (!rowCount) throw new AdminError(404, "Catálogo no encontrado");
   return NextResponse.json({ ok: true });

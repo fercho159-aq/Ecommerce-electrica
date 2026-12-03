@@ -27,8 +27,31 @@ function toProduct(r: Row): Product {
 
 export { pool, toProduct };
 
-// Orden por defecto (respuesta al punto 14): orden manual del admin → con foto → de línea → nombre.
-export const DEFAULT_ORDER = "sort_order desc, (images <> '[]'::jsonb) desc, (status = 'linea') desc, name";
+// Orden por defecto: fijados a mano (sort_order) → verdes (línea) → naranjas (pedido) → descontinuados, y dentro de cada grupo por clics → con foto → nombre.
+export const DEFAULT_ORDER =
+  "sort_order desc, (case status when 'linea' then 0 when 'pedido' then 1 else 2 end), clicks desc, (images <> '[]'::jsonb) desc, name";
+
+// Búsqueda por palabras (todas deben aparecer), sin acentos ni mayúsculas. unaccent no está instalada y translate() triplica el costo,
+// así que las vocales de cada palabra se vuelven clases regex ([aá]). shortcut: seq scan sobre ~28k filas (~100-150 ms); si crece, índice trigram.
+const HAYSTACK = `lower(concat_ws(' ', name, description, brand, sku, model, attrs::text))`;
+const ACCENTS: Record<string, string> = { a: "[aá]", e: "[eé]", i: "[ií]", o: "[oó]", u: "[uúü]", n: "[nñ]" };
+const UNITS: Record<string, string> = { w: "w(att?s?)?", v: "v(olt?s?)?", a: "a(mp(ere?s?)?)?" };
+const UNIT_ALIAS: Record<string, string> = { watt: "w", watts: "w", volt: "v", volts: "v", amp: "a", amps: "a", ampere: "a", amperes: "a", amperio: "a", amperios: "a" };
+
+/** Agrega las condiciones del texto `q` a `params` y devuelve el SQL (vacío si no hay palabras). */
+export function searchSql(q: string, params: unknown[]): string {
+  const norm = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)(?=[a-z])/g, "$1 ");
+  const words = norm.split(/[^a-z0-9.]+/).filter(Boolean).slice(0, 8);
+  const conds: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const u = UNIT_ALIAS[words[i + 1]] ?? words[i + 1];
+    const w = words[i].replace(/\./g, "\\.");
+    if (/^\d+(\.\d+)?$/.test(words[i]) && UNITS[u]) { params.push(`\\y${w} ?${UNITS[u]}\\y`); i++; } // "12 watts" / "12w" → 12W, 12 W, 12 Watts
+    else params.push(w.replace(/[aeioun]/g, (c) => ACCENTS[c]));
+    conds.push(`${HAYSTACK} ~ $${params.length}`);
+  }
+  return conds.join(" and ");
+}
 
 // Solo lecturas públicas: siempre ocultan los desactivados.
 async function query(where: string, params: unknown[] = [], tail = ""): Promise<Product[]> {
@@ -42,7 +65,19 @@ async function query(where: string, params: unknown[] = [], tail = ""): Promise<
 
 export const getAllProducts = () => query("");
 export const getProductsByIds = (ids: string[]) => query("id = any($1::text[])", [ids]);
-export const getFeaturedProducts = () => query("where featured");
+// Destacados: los marcados a mano primero; luego los más vistos de todo el catálogo (de línea y con foto mientras no haya clics).
+export async function getFeaturedProducts(n = 25): Promise<Product[]> {
+  const { rows } = await pool.query(
+    `select * from products where active order by featured desc, clicks desc, (status = 'linea') desc, (images <> '[]'::jsonb) desc, sort_order desc, name limit $1`,
+    [n],
+  );
+  return rows.map(toProduct);
+}
+
+/** Cuenta una visita a la ficha. Sin bloquear: los errores solo se registran. */
+export const addClick = (id: string) => {
+  pool.query("update products set clicks = clicks + 1 where id = $1", [id]).catch((e) => console.error("clicks", e));
+};
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
   return (await query("where slug = $1", [slug]))[0];
@@ -58,11 +93,10 @@ export const getRelated = (p: Product, n = 4) =>
       .slice(0, n));
 
 export function searchProducts(q: string, limit?: number) {
-  return query(
-    "where name ilike $1 or description ilike $1 or brand ilike $1 or sku ilike $1 or model ilike $1",
-    [`%${q.replace(/[\\%_]/g, "\\$&")}%`],
-    limit ? `limit ${Math.floor(limit)}` : "",
-  );
+  const params: unknown[] = [];
+  const where = searchSql(q, params);
+  if (!where) return Promise.resolve([]);
+  return query(where, params, limit ? `limit ${Math.floor(limit)}` : "");
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -92,7 +126,7 @@ function catalogWhere(f: CatalogQuery, skip?: string) {
   const add = (sql: string, v: unknown) => { params.push(v); conds.push(sql.replaceAll("$?", `$${params.length}`)); };
   if (f.cat) add("category = $?", f.cat);
   if (f.sub) add("subcategory = $?", f.sub);
-  if (f.q) add("(name ilike $? or description ilike $? or brand ilike $? or sku ilike $? or model ilike $?)", `%${f.q.replace(/[\\%_]/g, "\\$&")}%`);
+  if (f.q) { const w = searchSql(f.q, params); if (w) conds.push(w); }
   for (const [attr, vs] of Object.entries(f.sel)) if (attr !== skip && vs.length) add(`${attrExpr(attr)} = any($?)`, vs);
   return { where: conds.join(" and "), params };
 }

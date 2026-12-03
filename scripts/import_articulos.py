@@ -263,8 +263,10 @@ TAX = {
     "iluminacion": {"focos", "tubos-balastros-drivers", "iluminacion-interior", "iluminacion-exterior", "industrial-comercial", "emergencia-senalizacion"},
     "placas-apagadores-contactos": {"apagadores-placas-contactos", "contactos-clavijas-industriales"},
     "cables-conductores": {"cable-thw-thhw", "cable-uso-rudo", "cable-duplex", "cable-desnudo", "cable-multiplex", "datos-telecom", "accesorios-cable"},
-    "canalizacion-tuberia": {"tuberia-conduit", "poliductos-flexible", "canaletas-ductos", "charolas-portacables", "cajas-condulets", "conectores-accesorios"},
+    "canalizacion-tuberia": {"tuberia-conduit", "poliductos-flexible", "canaletas-ductos", "charolas-portacables", "cajas-condulets", "conectores-accesorios", "soporteria-fijacion"},
     "control-distribucion": {"interruptores-centros-carga", "tableros-gabinetes", "bases-medidores", "transformadores", "proteccion-electrica"},
+    "herramientas-varios": {"herramientas-manuales", "herramientas-electricas", "medicion-prueba", "epp-seguridad", "pilas-linternas",
+                            "escaleras-peldanos", "ventiladores-extractores", "timbres-alarmas", "ferreteria-varios"},
 }
 
 

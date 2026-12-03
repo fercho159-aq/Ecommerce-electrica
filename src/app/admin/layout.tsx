@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Package, FileSpreadsheet, Settings, Store, Lock, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { Package, FileSpreadsheet, Settings, Store, Lock, Menu, X, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 
 const navItems = [
   { href: "/admin/productos", label: "Productos", icon: Package },
   { href: "/admin/importar", label: "Importar Excel", icon: FileSpreadsheet },
-  { href: "/admin/configuracion", label: "Configuración", icon: Settings },
+  { href: "/admin/configuracion", label: "Configuración", icon: Settings, adminOnly: true },
+  { href: "/admin/usuarios", label: "Usuarios", icon: Users, adminOnly: true },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Solo decide qué enlaces mostrar; el middleware es quien autoriza.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => setIsAdmin(document.cookie.includes("esm_admin_role=admin")), [pathname]);
 
   // La pantalla de login no lleva el sidebar; el middleware protege lo demás.
   if (pathname === "/admin/login") return <>{children}</>;
@@ -40,7 +44,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
-          {navItems.map((item) => (
+          {navItems.filter((item) => isAdmin || !item.adminOnly).map((item) => (
             <Link
               key={item.href}
               href={item.href}

@@ -4,7 +4,7 @@ import { LayoutShell } from "@/components/LayoutShell";
 
 export const metadata: Metadata = {
   title: "Eléctrica San Miguel | Material Eléctrico en CDMX",
-  description: "Más de 50 años distribuyendo material eléctrico. Cables, iluminación, tableros, herramientas y más. Envío a toda la República.",
+  description: "Más de 50 años distribuyendo material eléctrico. Cables, iluminación, tableros, herramientas y más. Envío gratis en CDMX y área metropolitana.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

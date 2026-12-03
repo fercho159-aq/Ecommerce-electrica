@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Zap, Lightbulb, Shield, Wrench, ArrowRight, Truck, Award, ChevronRight, PipetteIcon, ToggleLeft, TrendingDown, Cylinder } from "lucide-react";
 import { getFeaturedProducts, getCategories } from "@/lib/catalog";
-import ProductCard from "@/components/ProductCard";
+import FeaturedCarousel from "@/components/FeaturedCarousel";
 import Calculators from "@/components/Calculators";
 
 const categoryIcons: Record<string, React.ElementType> = {
@@ -61,7 +61,7 @@ export default async function HomePage() {
               <span className="text-brand"> material eléctrico</span> de confianza
             </h1>
             <p className="mt-4 text-gray-300 text-lg max-w-lg">
-              Más de 25,000 productos de las mejores marcas. Envío gratis en CDMX y área metropolitana, atención personalizada y precios de distribuidor.
+              Las mejores marcas de material eléctrico. Envío gratis en CDMX y área metropolitana, atención personalizada y precios de distribuidor.
             </p>
             <div className="flex flex-wrap gap-3 mt-8">
               <Link
@@ -83,8 +83,6 @@ export default async function HomePage() {
             {/* Trust counters */}
             <div className="flex flex-wrap gap-6 mt-10 pt-8 border-t border-white/10">
               {[
-                { value: "25,000+", label: "Productos" },
-                { value: "50+", label: "Años" },
                 { value: "2", label: "Sucursales CDMX" },
                 { value: "500+", label: "Clientes activos" },
               ].map((s) => (
@@ -163,11 +161,7 @@ export default async function HomePage() {
               Ver todos <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {featured.slice(0, 10).map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <FeaturedCarousel products={featured} />
         </div>
       </section>
 

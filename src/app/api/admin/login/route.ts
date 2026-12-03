@@ -10,9 +10,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email : "";
   const password = typeof body?.password === "string" ? body.password : "";
-  if (!checkCredentials(email, password)) {
+  const session = await checkCredentials(email, password);
+  if (!session) {
     return NextResponse.json({ error: "Credenciales incorrectas" }, { status: 401 });
   }
   resetLoginAttempts(ip);
-  return setSessionCookies(NextResponse.json({ ok: true }));
+  return setSessionCookies(NextResponse.json({ ok: true, role: session.role }), session);
 }

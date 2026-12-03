@@ -77,3 +77,23 @@ export interface Catalog {
   sortOrder: number;
 }
 export type CatalogInput = Partial<Omit<Catalog, "id">>;
+
+// Solo rol admin (el auxiliar recibe 403). Nunca se devuelve el hash de contraseña.
+// GET /api/admin/users → AdminUser[]; POST (email, role, password ≥10 requeridos) → 201 AdminUser | 400 | 409
+// PUT /[id] (parcial; password = restablecer) → AdminUser | 400 | 404 | 409; DELETE /[id] → OkResponse
+export type AdminRole = "admin" | "auxiliar";
+export interface AdminUser {
+  id: number;
+  email: string;
+  name: string;
+  role: AdminRole;
+  active: boolean;
+  createdAt: string;
+}
+export interface AdminUserInput {
+  email?: string;
+  name?: string;
+  role?: AdminRole;
+  active?: boolean;
+  password?: string;
+}

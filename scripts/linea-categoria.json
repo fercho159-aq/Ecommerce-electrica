@@ -15,6 +15,31 @@
    "^FOCO\\b",
    "iluminacion",
    "focos"
+  ],
+  [
+   "^(BLISTER )?PILAS?\\b|^BATERIA\\b|^CARGADOR .*\\bPILAS?\\b|^LINTERNA\\b|^LAMPARA PORTATIL",
+   "herramientas-varios",
+   "pilas-linternas"
+  ],
+  [
+   "^(EXTRACTOR|VENTILADOR)\\b",
+   "herramientas-varios",
+   "ventiladores-extractores"
+  ],
+  [
+   "^TIMBRE\\b|TIMBRE INALAMB|^CAMPANA LIBERTAD MUSICAL|^(ZUMBADOR|BUZZER|CHICHARRA)\\b|^DETECTOR DE HUMO",
+   "herramientas-varios",
+   "timbres-alarmas"
+  ],
+  [
+   "PELDA|^ESCALERA (TIJERA|RECTA|CONVERTIBLE|TELESC|PLEGABLE|MULTIPOSIC)",
+   "herramientas-varios",
+   "escaleras-peldanos"
+  ],
+  [
+   "^GUANTES?\\b",
+   "herramientas-varios",
+   "epp-seguridad"
   ]
  ],
  "conjuntos": {
@@ -185,9 +210,34 @@
   ],
   "herramienta": [
    [
-    "PINZA|ALICATE|DESARMADOR|MULTIMETRO|VOLTIMETRO|PONCHADORA|PELACABLE|CINTURON|HERRAMIENTA|ESCALERA|CAIMAN|GUIA|PILA|BATERIA|BLISTER|MARTILLO|LLAVE|TALADRO|ESMERILADORA|DETECTOR|CUTTER|NAVAJA|SIERRA|CINCEL|PROBADOR|PUNTA",
-    "cables-conductores",
-    "accesorios-cable"
+    "MULTIMETRO|MULTIM\\b|OSCILOSCOPIO|VOLTIMETRO|PINZA AMPERIMETRICA|DETECTOR DE TENSION|DETECTOR DE VOLTAJE|PROBADOR|MEDIDOR (DE|RESISTENCIA)|MED \\. TIERRA|LUXOMETRO|SONOMETRO|INDICADOR SECUENCIA|PUNTAS? DE PRUEBA|P PRUEBA|DETECTOR DE MATERIALES|TELUROMETRO",
+    "herramientas-varios",
+    "medicion-prueba"
+   ],
+   [
+    "TALADRO|ROTOMARTILLO|ESMERILADORA|BROCA|BROQUERO|ADAPTADOR BOSCH|PISTOLA (CALAFATE|WILSON)|SIERRA ELECTRICA",
+    "herramientas-varios",
+    "herramientas-electricas"
+   ],
+   [
+    "PORTA ?(MARTILLO|FLEXOMETRO|HERRAMIENTA)|CINTURON PORTA",
+    "herramientas-varios",
+    "herramientas-manuales"
+   ],
+   [
+    "ARNES|BANDOLA|CINTURON|CABLE (CONTRA CAIDAS|DE POSICION|DE SUSPENS)|LINEA (RETRACTIL|DE VIDA|DE \\d)|FAJA|MOSQUETON|PUNTOS FIJOS|SUJETADOR DE CAIDAS|TENSOR DE LINEA|CONTRA PESOS|CUADRIPIE|MONOPIE|TRIPIE|FIGURA OCHO|POLEA|CASCO|LENTES",
+    "herramientas-varios",
+    "epp-seguridad"
+   ],
+   [
+    "SILICON|TEFLON|CINTA DOBLE|PEGAMENTO|SELLA ROSCAS",
+    "herramientas-varios",
+    "ferreteria-varios"
+   ],
+   [
+    "PINZA|ALICATE|DESARMADOR|PONCHADORA|PELACABLE|HERRAMIENTA|CAIMAN|\\bGUIA\\b|MARTILLO|\\bLLAVE\\b|CUTTER|NAVAJA|SIERRA|CINCEL|SEGUETA|SEGETA|\\bARCO\\b|FLEXOMETRO",
+    "herramientas-varios",
+    "herramientas-manuales"
    ]
   ]
  },
@@ -1347,8 +1397,8 @@
   },
   "FERREKUPER": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "ferreteria-varios"
    ],
    "reglas": [
     "@herramienta"
@@ -1356,8 +1406,8 @@
   },
   "KLEIN": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "herramientas-manuales"
    ],
    "reglas": [
     "@herramienta"
@@ -1365,8 +1415,8 @@
   },
   "HAWK": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "epp-seguridad"
    ],
    "reglas": [
     "@herramienta"
@@ -1383,8 +1433,8 @@
   },
   "PELDAÑOS": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "escaleras-peldanos"
    ],
    "reglas": [
     "@herramienta"
@@ -1398,8 +1448,8 @@
   },
   "DURACELL": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "pilas-linternas"
    ],
    "reglas": [
     "@herramienta"
@@ -1407,8 +1457,8 @@
   },
   "ENERGIZER": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "pilas-linternas"
    ],
    "reglas": [
     "@herramienta"
@@ -1416,8 +1466,8 @@
   },
   "VARTA": {
    "default": [
-    "cables-conductores",
-    "accesorios-cable"
+    "herramientas-varios",
+    "pilas-linternas"
    ],
    "reglas": [
     "@herramienta"

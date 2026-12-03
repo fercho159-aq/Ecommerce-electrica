@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { HOURS } from "@/lib/contact";
+import { CALL_PHONES, HOURS, WHATSAPP_DISPLAY } from "@/lib/contact";
 import { ChevronRight, MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from "lucide-react";
 
 export default function ContactoPage() {
@@ -90,9 +90,14 @@ export default function ContactoPage() {
                 <MapPin className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                 <span>Calz. Ermita Iztapalapa 111, El Prado, Iztapalapa, 09410, CDMX</span>
               </li>
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-brand shrink-0" />
-                <span>55 1789 6003</span>
+              <li className="flex items-start gap-2">
+                <Phone className="w-4 h-4 mt-0.5 text-brand shrink-0" />
+                <span className="flex flex-col gap-1">
+                  {CALL_PHONES.map((p) => (
+                    <a key={p.tel} href={`tel:${p.tel}`} className="hover:text-brand">Llamadas: {p.display}</a>
+                  ))}
+                  <span>WhatsApp: {WHATSAPP_DISPLAY}</span>
+                </span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand shrink-0" />

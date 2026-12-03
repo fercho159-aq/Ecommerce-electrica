@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { StatusLabels } from "@/lib/admin-api";
 import { AdminError, handle } from "@/lib/admin-products";
+import { denyUnlessAdmin } from "@/lib/auth";
 import { pool } from "@/lib/catalog";
 
 const KEYS = ["linea", "pedido", "descontinuado"] as const;
@@ -11,6 +12,8 @@ export const GET = () => handle(async () => {
 });
 
 export const PUT = (req: NextRequest) => handle(async () => {
+  const deny = await denyUnlessAdmin();
+  if (deny) return deny;
   const body = await req.json().catch(() => null);
   const value = {} as StatusLabels;
   for (const k of KEYS) {

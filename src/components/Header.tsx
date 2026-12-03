@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/store/cart";
 import { useFavorites } from "@/store/favorites";
-import { HOURS } from "@/lib/contact";
+import { CALL_PHONES, HOURS, WHATSAPP_DISPLAY, whatsappUrl } from "@/lib/contact";
+import SearchSuggest from "@/components/SearchSuggest";
 import { getCartQuoteUrl } from "@/data/products";
 import ProductImage from "@/components/ProductImage";
 import {
   ShoppingCart, Menu, X, Search, Phone, ChevronDown, Heart, User,
-  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, FileText, Home
+  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, FileText, Home, Wrench,
 } from "lucide-react";
 
 const navLinks = [
@@ -22,11 +23,13 @@ const navLinks = [
       { href: "/productos?cat=cables-conductores", label: "Cables y conductores", icon: Zap },
       { href: "/productos?cat=canalizacion-tuberia", label: "Canalización y tubería", icon: PipetteIcon },
       { href: "/productos?cat=control-distribucion", label: "Control y distribución", icon: Shield },
+      { href: "/productos?cat=herramientas-varios", label: "Herramientas y varios", icon: Wrench },
     ],
   },
   { href: "/catalogos", label: "Catálogos", icon: FileText },
   { href: "/contacto", label: "Contacto", icon: Phone },
 ];
+
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -34,7 +37,7 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const cart = useCart();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); cart.refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // persist hidrata desde localStorage: en SSR/primer render el conteo es 0
   const itemCount = mounted ? cart.totalItems() : 0;
   const items = mounted ? cart.items : [];
@@ -45,12 +48,18 @@ export default function Header() {
   return (
     <>
       {/* Top bar */}
-      <div className="bg-navy-dark text-white text-xs py-1.5 overflow-hidden">
-        <div className="flex items-center justify-center gap-6 animate-pulse">
-          <span className="flex items-center gap-1.5">
-            <Phone className="w-3 h-3" />
-            55 1789 6003
-          </span>
+      <div className="bg-navy-dark text-white text-xs overflow-hidden">
+        <div className="flex items-center justify-center gap-x-4 sm:gap-x-5 px-2 md:animate-pulse">
+          {CALL_PHONES.map((p, i) => (
+            <a key={p.tel} href={`tel:${p.tel}`} className={`${i > 0 ? "max-[359px]:hidden " : ""}flex items-center gap-1 sm:gap-1.5 min-h-10 hover:underline whitespace-nowrap`}>
+              <Phone className="w-3 h-3" />
+              {p.display}
+            </a>
+          ))}
+          <a href={whatsappUrl("Hola, me interesa cotizar material eléctrico")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 sm:gap-1.5 min-h-10 hover:underline whitespace-nowrap">
+            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0012.05 0z"/></svg>
+            <span className="hidden sm:inline">WhatsApp</span> {WHATSAPP_DISPLAY}
+          </a>
           <span className="hidden md:inline text-white/40">|</span>
           <span className="hidden md:inline">Atención {HOURS}</span>
         </div>
@@ -98,29 +107,24 @@ export default function Header() {
           {/* Search + Cart */}
           <div className="flex items-center gap-2">
             {/* Search */}
-            <div className="relative">
+            <div className="sm:relative">
               {searchOpen ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="Buscar productos..."
+                <div className="max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:z-10 max-sm:bg-white max-sm:border-b max-sm:border-gray-200 max-sm:shadow-md max-sm:px-4 max-sm:py-2 flex items-center gap-2">
+                  <SearchSuggest
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && searchQuery.trim()) {
-                        window.location.href = `/productos?q=${encodeURIComponent(searchQuery)}`;
-                      }
-                    }}
-                    className="w-48 sm:w-64 h-9 pl-3 pr-8 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
+                    onChange={setSearchQuery}
                     autoFocus
+                    boxClassName="max-sm:flex-1 max-sm:min-w-0"
+                    className="max-sm:w-full w-64 h-10 sm:h-9 pl-3 pr-3 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
                   />
-                  <button onClick={() => { setSearchOpen(false); setSearchQuery(""); }}>
-                    <X className="w-4 h-4 text-gray-500" />
+                  <button onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label="Cerrar búsqueda" className="p-2 -m-2 sm:p-1 sm:m-0">
+                    <X className="w-5 h-5 sm:w-4 sm:h-4 text-gray-500" />
                   </button>
                 </div>
               ) : (
                 <button
                   onClick={() => setSearchOpen(true)}
+                  aria-label="Buscar productos"
                   className="p-2 text-gray-600 hover:text-brand hover:bg-brand-50 rounded-lg transition-colors"
                 >
                   <Search className="w-5 h-5" />
@@ -184,6 +188,8 @@ export default function Header() {
             {/* Mobile menu toggle */}
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={mobileOpen}
               className="lg:hidden p-2 text-gray-600 hover:text-brand rounded-lg"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

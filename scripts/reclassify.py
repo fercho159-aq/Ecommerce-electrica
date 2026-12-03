@@ -48,6 +48,12 @@ SUBS = {
         "charolas-portacables": CANAL | {"ancho", "tipo"},
         "cajas-condulets": CANAL | {"forma", "ko", "profundidad", "serie"},
         "conectores-accesorios": CANAL | {"tipo", "compatible"},
+        "soporteria-fijacion": CANAL | {"tipo", "calibre_pija", "largo"},
+    },
+    "herramientas-varios": {  # los llena scripts/import_marcas.py; classify() conserva sus attrs
+        "herramientas-manuales": {"tipo"}, "herramientas-electricas": {"tipo"}, "medicion-prueba": {"tipo"},
+        "epp-seguridad": {"tipo", "talla"}, "pilas-linternas": {"tipo", "formato"}, "escaleras-peldanos": {"tipo", "peldanos"},
+        "ventiladores-extractores": {"tipo"}, "timbres-alarmas": {"tipo"}, "ferreteria-varios": {"tipo"},
     },
     "control-distribucion": {
         "interruptores-centros-carga": {"voltaje", "amperaje", "polos", "circuitos", "tipo"},
@@ -376,6 +382,8 @@ def classify(p):
         ok = False
 
     cat = SUB_TO_CAT[sub]
+    if cat == "herramientas-varios" or sub == "soporteria-fijacion":  # attrs vienen del Excel/import_marcas.py; no se recalculan
+        return cat, sub, {k: v for k, v in (p.get("attrs") or {}).items() if k in SUBS[cat][sub]}, ok
     if cat == "placas-apagadores-contactos":
         a = placa_attrs(sp, name, linea)
         if smart_wall:
@@ -444,6 +452,8 @@ def classify(p):
                      "Supresor de picos (TVSS)" if "supresor" in n else None)
     allowed = SUBS[cat][sub]
     attrs = {k: v for k, v in a.items() if v and k in allowed}
+    if p.get("source") in FIXED_SOURCES:  # lo ya cargado (p. ej. del Excel por marca, import_marcas.py) manda; lo calculado solo rellena huecos
+        attrs = {**attrs, **{k: v for k, v in (p.get("attrs") or {}).items() if v and k in allowed}}
     return cat, sub, attrs, ok
 
 
@@ -517,6 +527,12 @@ def self_test():
     assert c[1] == "industrial-comercial" and c[2]["tipo_luminaria"] == "Highbay/campana"
     c = classify({"name": "Interruptor Termomagnético 2P 40A", "brand": "Schneider Electric", "category": "tableros-proteccion", "subcategory": "termomagneticos", "specs": {}})
     assert c[1] == "interruptores-centros-carga" and c[2] == {"amperaje": "40A", "polos": "2", "tipo": "Termomagnético"}, c
+    c = classify({"name": "Pila Duracell aa", "brand": "Duracell", "category": "herramientas-varios", "subcategory": "pilas-linternas",
+                  "specs": {}, "attrs": {"tipo": "Pila alcalina", "formato": "AA", "basura": "x"}, "source": "articulos-2026-11"})
+    assert c == ("herramientas-varios", "pilas-linternas", {"tipo": "Pila alcalina", "formato": "AA"}, True), c
+    c = classify({"name": "Varilla roscada 1/2", "brand": "", "category": "canalizacion-tuberia", "subcategory": "soporteria-fijacion",
+                  "specs": {}, "attrs": {"tipo": "Varilla roscada", "largo": "1 m"}, "source": "articulos-2026-11"})
+    assert c[1] == "soporteria-fijacion" and c[2] == {"tipo": "Varilla roscada", "largo": "1 m"}, c
     print("self-test OK")
 
 

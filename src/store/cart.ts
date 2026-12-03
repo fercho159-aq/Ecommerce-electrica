@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { productCode, type Product } from "@/data/products";
 
 export interface CartItem {
   id: string;
@@ -24,7 +25,10 @@ interface CartState {
   toggleCart: () => void;
   setOpen: (open: boolean) => void;
   totalItems: () => number;
+  refresh: () => Promise<void>;
 }
+
+let refreshed = false; // una sola vez por carga de página
 
 export const useCart = create<CartState>()(
   persist(
@@ -65,6 +69,29 @@ export const useCart = create<CartState>()(
   setOpen: (open) => set({ isOpen: open }),
 
   totalItems: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
+
+  // Sincroniza el snapshot guardado con el catálogo; quita lo que ya no está activo. Conserva cantidades.
+  refresh: async () => {
+    if (refreshed || get().items.length === 0) return;
+    refreshed = true;
+    try {
+      const asked = new Set(get().items.slice(0, 200).map((i) => i.id)); // by-ids acepta hasta 200
+      const r = await fetch(`/api/products/by-ids?ids=${encodeURIComponent([...asked].join(","))}`);
+      if (!r.ok) return;
+      const fresh: Product[] = await r.json();
+      const byId = new Map(fresh.map((p) => [p.id, p]));
+      set((state) => ({
+        items: state.items.flatMap((i) => {
+          const p = byId.get(i.id);
+          if (!p) return asked.has(i.id) ? [] : [i]; // solo quita lo que se pidió y no volvió
+          if (p.active === false) return [];
+          return [{ ...i, name: p.name, price: p.price, image: p.images[0] || "", slug: p.slug, brand: p.brand, sku: productCode(p) }];
+        }),
+      }));
+    } catch {
+      refreshed = false; // sin red: reintenta en la próxima carga
+    }
+  },
 }),
     { name: "esm-cotizacion", partialize: (s) => ({ items: s.items }) }
   )

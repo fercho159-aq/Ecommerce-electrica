@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Phone, Mail, MapPin, Clock } from "lucide-react";
 import { baseCategories } from "@/data/products";
-import { HOURS, SOCIAL } from "@/lib/contact";
+import { CALL_PHONES, HOURS, SOCIAL, WHATSAPP_DISPLAY, WHATSAPP_NUMBER } from "@/lib/contact";
 
 const social = [
   { name: "Facebook", href: SOCIAL.facebook, path: "M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" },
@@ -19,7 +19,7 @@ export default function Footer() {
           <div>
             <img src="/logo.png" alt="Eléctrica San Miguel" className="h-14 w-auto mb-4" />
             <p className="text-sm text-white/70 mb-4">
-              Más de 50 años siendo tu proveedor de confianza en material eléctrico. Distribuidores autorizados de las mejores marcas.
+              Tu proveedor de confianza en material eléctrico. Distribuidores autorizados de las mejores marcas.
             </p>
             <div className="flex gap-3">
               {social.map((n) => (
@@ -60,9 +60,14 @@ export default function Footer() {
                 <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-brand" />
                 <span>Calz. Ermita Iztapalapa 111, El Prado, Iztapalapa, 09410, CDMX</span>
               </li>
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 shrink-0 text-brand" />
-                <span>55 1789 6003</span>
+              <li className="flex items-start gap-2">
+                <Phone className="w-4 h-4 mt-0.5 shrink-0 text-brand" />
+                <span className="flex flex-col gap-1">
+                  {CALL_PHONES.map((p) => (
+                    <a key={p.tel} href={`tel:${p.tel}`} className="hover:text-white transition-colors">{p.display}</a>
+                  ))}
+                  <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">WhatsApp: {WHATSAPP_DISPLAY}</a>
+                </span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 shrink-0 text-brand" />

@@ -1,4 +1,4 @@
-// Taxonomía del cliente (Taxonomia_Categorias_y_Filtros_2.docx): 5 categorías → subcategorías → filtros.
+// Taxonomía del cliente (Taxonomia_Categorias_y_Filtros_2.docx): 5 categorías + «Herramientas y varios» (ronda dic-2026) → subcategorías → filtros.
 // `attr` = clave en products.attrs (scripts/reclassify.py la llena); `brand` es especial: usa la columna brand.
 // `options` = vocabulario del docx (solo da el orden); la tienda muestra únicamente los valores presentes.
 
@@ -36,6 +36,9 @@ const CANAL = [
   f("Material", "material", "check", ["PVC", "Galvanizada", "Aluminio"]),
   MARCA,
 ];
+
+// Herramientas y varios (generales): lo importante es encontrar cualquier artículo, así que pocos filtros y claros
+const HV = (tipos: string[], ...extra: TaxFilter[]) => [MARCA, f("Tipo", "tipo", "check", tipos), ...extra];
 
 // Control y distribución (generales)
 const CONTROL_DIST = [f("Voltaje", "voltaje", "check", ["127V", "220V", "440V"]), MARCA];
@@ -161,6 +164,13 @@ export const TAXONOMY: TaxCategory[] = [
           f("Tipo", "tipo", "check", ["Cople", "Conector recto", "Conector angular 90°", "Curva", "Abrazadera 1 orificio", "Abrazadera 2 orificios"]),
           f("Compatible con", "compatible", "check", ["PVC", "Galvanizada", "Flexible/Licuatite"])],
       },
+      {
+        slug: "soporteria-fijacion", name: "Soportería y fijación", description: "Pijas, varilla roscada, unicanal y demás elementos para soportar y fijar tubería, charolas y luminarios",
+        filters: [...CANAL,
+          f("Tipo", "tipo", "check", ["Pija de fijación", "Varilla roscada", "Unicanal", "Taquete/ancla", "Abrazadera", "Otro"]),
+          f("Calibre (pijas)", "calibre_pija", "button", ["#6", "#8", "#10", "#12", "#14"]),
+          f("Largo", "largo", "button", ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"', '2"', '2 1/2"', "1 m", "3 m"])],
+      },
     ],
   },
   {
@@ -196,6 +206,30 @@ export const TAXONOMY: TaxCategory[] = [
         slug: "proteccion-electrica", name: "Protección eléctrica", description: "Supresores de picos, pararrayos, tierras físicas y no-breaks",
         filters: [...CONTROL_DIST, f("Tipo", "tipo", "check", ["Supresor de picos (TVSS)", "Pararrayos", "Varilla de tierra física", "No-break/UPS"])],
       },
+    ],
+  },
+  {
+    slug: "herramientas-varios", name: "Herramientas y varios", icon: "wrench",
+    description: "Herramienta manual y eléctrica, medición, seguridad (EPP), pilas, escaleras, ventilación, timbres y ferretería en general",
+    subcategories: [
+      { slug: "herramientas-manuales", name: "Herramientas manuales", description: "Pinzas, desarmadores, pelacables, ponchadoras, llaves y portaherramientas",
+        filters: HV(["Pinza", "Desarmador", "Pelacables/ponchadora", "Llave", "Martillo", "Segueta/arco", "Guía/pasacable", "Portaherramientas", "Otro"]) },
+      { slug: "herramientas-electricas", name: "Herramientas eléctricas", description: "Taladros, rotomartillos, esmeriladoras, brocas y accesorios",
+        filters: HV(["Taladro/rotomartillo", "Esmeriladora", "Brocas y accesorios", "Pistola calafateadora", "Otro"]) },
+      { slug: "medicion-prueba", name: "Medición y prueba", description: "Multímetros, pinzas amperimétricas, detectores, probadores y medidores",
+        filters: HV(["Multímetro", "Pinza amperimétrica", "Detector de tensión", "Probador", "Medidor de aislamiento/tierra", "Luxómetro/sonómetro", "Otro"]) },
+      { slug: "epp-seguridad", name: "Seguridad y guantes (EPP)", description: "Guantes, arneses, líneas de vida, cinturones y equipo contra caídas",
+        filters: HV(["Guantes", "Arnés", "Cable/línea contra caídas", "Cinturón y faja", "Accesorios de seguridad"], f("Talla", "talla", "button", ["CH", "M", "G", "EG"])) },
+      { slug: "pilas-linternas", name: "Pilas y linternas", description: "Pilas alcalinas y recargables, baterías, cargadores y linternas",
+        filters: HV(["Pila alcalina", "Pila recargable", "Batería", "Cargador", "Linterna"], f("Formato", "formato", "button", ["AA", "AAA", "C", "D", "9V"])) },
+      { slug: "escaleras-peldanos", name: "Escaleras", description: "Escaleras de aluminio tijera, rectas y convertibles",
+        filters: HV(["Tijera", "Recta", "Convertible", "Telescópica"], f("No. de peldaños", "peldanos", "button", ["4", "5", "6", "8", "9", "10", "12", "13", "15"])) },
+      { slug: "ventiladores-extractores", name: "Ventiladores y extractores", description: "Extractores de aire para baño y cocina, ventiladores y extractores industriales",
+        filters: HV(["Extractor", "Ventilador"]) },
+      { slug: "timbres-alarmas", name: "Timbres y alarmas", description: "Timbres alámbricos e inalámbricos, campanas, zumbadores y detectores de humo",
+        filters: HV(["Timbre alámbrico", "Timbre inalámbrico", "Campana/zumbador", "Detector de humo"]) },
+      { slug: "ferreteria-varios", name: "Ferretería y varios", description: "Siliconas, selladores, cintas y demás artículos generales",
+        filters: HV(["Silicón/sellador", "Cinta", "Otro"]) },
     ],
   },
 ];

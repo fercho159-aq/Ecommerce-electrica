@@ -32,7 +32,7 @@ export default function ProductoClient({ product, category, variants, related }:
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6">
+    <div className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-6">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-gray-400 mb-6">
         <Link href="/" className="hover:text-brand">Inicio</Link>
@@ -84,7 +84,7 @@ export default function ProductoClient({ product, category, variants, related }:
         {/* Details */}
         <div>
           <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{product.brand}</span>
-          <h1 className="text-2xl md:text-3xl font-bold text-dark mt-1">{product.name}</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-dark mt-1 break-words">{product.name}</h1>
 
           <div className="flex items-center gap-2 mt-2">
             <StatusDot status={product.status} />
@@ -181,8 +181,8 @@ export default function ProductoClient({ product, category, variants, related }:
                 {product.datasheets.map((d) => (
                   <li key={d.url}>
                     <a href={d.url} target="_blank" rel="noopener noreferrer" download
-                      className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline">
-                      <FileDown className="w-4 h-4" /> {d.label || "Ficha técnica"} (PDF)
+                      className="flex items-center gap-2 px-4 py-3 border border-brand rounded-xl text-sm font-semibold text-brand hover:bg-brand hover:text-white transition-colors break-words">
+                      <FileDown className="w-4 h-4 shrink-0" /> {d.label || "Ficha técnica"} (PDF)
                     </a>
                   </li>
                 ))}
@@ -198,7 +198,7 @@ export default function ProductoClient({ product, category, variants, related }:
               {Object.entries(product.specs).map(([key, value], i) => (
                 <div key={key} className={`flex text-sm ${i % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
                   <span className="w-32 sm:w-40 shrink-0 px-4 py-2.5 font-medium text-gray-600">{key}</span>
-                  <span className="px-4 py-2.5 text-gray-800">{value}</span>
+                  <span className="px-4 py-2.5 text-gray-800 min-w-0 break-words">{value}</span>
                 </div>
               ))}
             </div>

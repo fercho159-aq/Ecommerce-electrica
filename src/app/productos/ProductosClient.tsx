@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, SlidersHorizontal, ChevronRight, ChevronDown, X } from "lucide-react";
@@ -8,6 +8,7 @@ import type { Product, Category } from "@/data/products";
 import { TAXONOMY, MAX_LIMIT, PAGE_SIZE, filterParam, type TaxFilter } from "@/data/taxonomy";
 import type { FacetOption } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
+import SearchSuggest from "@/components/SearchSuggest";
 
 export interface CatalogState {
   cat: string; sub: string; q: string; sort: string; limit: number;
@@ -52,6 +53,17 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(state.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [moreChips, setMoreChips] = useState<Record<string, boolean>>({});
+  const resultsRef = useRef<HTMLDivElement>(null);
+  // Móvil: cierra el panel de filtros y lleva a los resultados.
+  const goResults = () => {
+    setFiltersOpen(false);
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  // Secciones del sidebar: lo que el usuario abrió/cerró manualmente; si no, el valor por defecto de cada una.
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+  const isOpen = (key: string, def: boolean) => openMap[key] ?? def;
+  const flip = (key: string, def: boolean) => setOpenMap((m) => ({ ...m, [key]: !(m[key] ?? def) }));
 
   const nav = (patch: Partial<CatalogState>) =>
     startTransition(() => router.push(toHref({ ...state, limit: PAGE_SIZE, ...patch }), { scroll: false }));
@@ -77,10 +89,21 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const selected = Object.entries(state.sel).flatMap(([attr, vs]) => vs.map((v) => ({ attr, v })));
 
   const pill = (active: boolean) =>
-    `shrink-0 whitespace-nowrap rounded-full lg:rounded-lg lg:w-full text-left px-3.5 lg:px-3 py-2 text-sm transition-colors ${
+    `lg:block break-words rounded-full lg:rounded-lg lg:w-full text-left px-3.5 lg:px-3 py-2 text-sm transition-colors ${
       active ? "bg-brand text-white font-medium" : "bg-gray-100 lg:bg-transparent text-gray-600 hover:bg-gray-100"
     }`;
-  const rowScroll = "flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none] lg:block lg:mx-0 lg:px-0 lg:pb-0 lg:space-y-1";
+  // Móvil: chips que envuelven (sin recortes), con "Ver todas" pasado el límite; escritorio: lista.
+  const rowScroll = "flex flex-wrap gap-2 lg:block lg:space-y-1";
+  const CHIP_LIMIT = 6;
+  const chipCls = (key: string, i: number, active: boolean) => (moreChips[key] || active || i < CHIP_LIMIT ? "" : "hidden lg:block");
+  const moreBtn = (key: string, n: number) => n > CHIP_LIMIT && (
+    <button type="button" onClick={() => setMoreChips((m) => ({ ...m, [key]: !m[key] }))} aria-expanded={!!moreChips[key]}
+      className="lg:hidden px-3.5 py-2 text-sm font-medium text-brand">
+      {moreChips[key] ? "Ver menos" : `Ver todas (${n})`}
+    </button>
+  );
+  const activeCount = selected.length + (state.cat ? 1 : 0) + (state.sub ? 1 : 0) + (state.q ? 1 : 0);
+  const subs = taxCat ? taxCat.subcategories.filter((s) => subCounts[s.slug]) : [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -104,76 +127,93 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
           <div className="lg:sticky lg:top-20 space-y-3 lg:space-y-6 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
             {/* Search */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Buscar productos..."
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 z-10 pointer-events-none" />
+              <SearchSuggest
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={setQuery}
+                onSubmit={(q) => startTransition(() => router.replace(toHref({ ...state, q, limit: PAGE_SIZE }), { scroll: false }))}
                 className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               />
             </div>
 
+            {/* Móvil: todos los filtros en un panel desplegable (cerrado por defecto) */}
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              aria-expanded={filtersOpen}
+              className="lg:hidden w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-xl"
+            >
+              <span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4 text-gray-400" />Filtros{activeCount > 0 && <span className="text-brand">({activeCount})</span>}</span>
+              <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+            </button>
+            <div className={`${filtersOpen ? "block" : "hidden"} lg:block space-y-4 lg:space-y-6`}>
             {/* Categories */}
-            <div>
-              <h3 className="hidden lg:block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Categorías</h3>
-              {/* Móvil: fila con scroll horizontal; escritorio: lista */}
+            <Section title="Categorías" open={isOpen("cat", true)} onToggle={() => flip("cat", true)}>
               <div className={rowScroll}>
                 <Link href={catHref("")} scroll={false} className={pill(!state.cat)}>Todas ({allCount})</Link>
-                {categories.map((cat) => (
-                  <Link key={cat.id} href={catHref(cat.slug)} scroll={false} className={pill(state.cat === cat.slug)}>
+                {categories.map((cat, i) => (
+                  <Link key={cat.id} href={catHref(cat.slug)} scroll={false} className={`${pill(state.cat === cat.slug)} ${chipCls("cat", i, state.cat === cat.slug)}`}>
                     {cat.name} ({cat.productCount})
                   </Link>
                 ))}
+                {moreBtn("cat", categories.length)}
               </div>
-            </div>
+            </Section>
 
             {/* Subcategories */}
             {taxCat && (
-              <div>
-                <h3 className="hidden lg:block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">{taxCat.name}</h3>
+              <Section title={taxCat.name} open={isOpen("sub", true)} onToggle={() => flip("sub", true)}>
                 <div className={rowScroll}>
-                  {taxCat.subcategories.filter((s) => subCounts[s.slug]).map((s) => (
-                    <Link key={s.slug} href={catHref(taxCat.slug, s.slug)} scroll={false}
-                      className={`${pill(state.sub === s.slug)} lg:text-[13px]`}>
+                  {subs.map((s, i) => (
+                    <Link key={s.slug} href={catHref(taxCat.slug, s.slug)} scroll={false} onClick={goResults}
+                      className={`${pill(state.sub === s.slug)} ${chipCls("sub", i, state.sub === s.slug)} lg:text-[13px]`}>
                       {s.name} ({subCounts[s.slug]})
                     </Link>
                   ))}
+                  {moreBtn("sub", subs.length)}
                 </div>
-              </div>
+              </Section>
             )}
 
             {/* Filtros por atributo (Marca siempre) */}
             {facets.length > 0 && (
               <div>
-                <button
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                  aria-expanded={filtersOpen}
-                  className="lg:hidden w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-xl"
-                >
-                  <span>Filtrar{taxSub ? "" : " por marca"}{selected.length > 0 && ` (${selected.length})`}</span>
-                  <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
-                </button>
-                <div className={`${filtersOpen ? "block" : "hidden"} lg:block mt-3 lg:mt-0 space-y-5`}>
-                  {facets.map(({ filter, options }) => (
-                    <FilterGroup key={filter.attr} filter={filter} options={options}
-                      selected={state.sel[filter.attr] ?? []} onToggle={(v) => toggle(filter.attr, v)} />
-                  ))}
+                <div className="space-y-5">
+                  {facets.map(({ filter, options }, idx) => {
+                    const sel = state.sel[filter.attr] ?? [];
+                    const def = idx < 2 || sel.length > 0; // las 2 primeras y las que tienen selección
+                    return (
+                      <Section key={filter.attr} title={filter.label} badge={sel.length} open={isOpen(filter.attr, def)} onToggle={() => flip(filter.attr, def)}>
+                        <FilterGroup filter={filter} options={options} selected={sel} onToggle={(v) => toggle(filter.attr, v)} />
+                      </Section>
+                    );
+                  })}
                 </div>
               </div>
             )}
+            {/* Móvil: limpiar y volver a los resultados */}
+            <div className="lg:hidden sticky bottom-2 flex gap-2 pr-16">
+              {activeCount > 0 && (
+                <button type="button" onClick={() => { setQuery(""); nav({ cat: "", sub: "", q: "", sel: {} }); }}
+                  className="px-4 py-2.5 text-sm font-medium bg-white text-gray-700 border border-gray-200 rounded-xl shadow">Limpiar</button>
+              )}
+              <button type="button" onClick={goResults} className="flex-1 px-4 py-2.5 text-sm font-semibold bg-brand text-white rounded-xl shadow">
+                {pending ? "Cargando..." : `Ver ${total} productos`}
+              </button>
+            </div>
+            </div>
           </div>
         </aside>
 
         {/* Product grid */}
-        <div className={`flex-1 transition-opacity ${pending ? "opacity-60" : ""}`}>
+        <div ref={resultsRef} className={`flex-1 scroll-mt-20 transition-opacity ${pending ? "opacity-60" : ""}`}>
           {/* Toolbar */}
           <div className="flex items-center justify-between mb-4 gap-3">
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-500 min-w-0">
               <span className="font-semibold text-dark">{total}</span> productos
               {activeCat && <span> en <span className="font-medium">{taxSub?.name ?? activeCat.name}</span></span>}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <SlidersHorizontal className="w-4 h-4 text-gray-400" />
               <select
                 value={state.sort || "relevance"}
@@ -250,9 +290,8 @@ function FilterGroup({ filter, options, selected, onToggle }: {
 }) {
   return (
     <div>
-      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">{filter.label}</h3>
       {filter.kind === "check" ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 lg:block lg:px-0 lg:space-y-1.5 lg:max-h-64 lg:overflow-y-auto">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 max-h-64 overflow-y-auto overscroll-contain lg:block lg:px-0 lg:space-y-1.5">
           {options.map(({ value, count }) => (
             <label key={value} className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer hover:text-brand">
               <input
@@ -261,8 +300,8 @@ function FilterGroup({ filter, options, selected, onToggle }: {
                 onChange={() => onToggle(value)}
                 className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
               />
-              <span className="truncate">{value}</span>
-              <span className="text-xs text-gray-400">({count})</span>
+              <span className="min-w-0 break-words">{value}</span>
+              <span className="text-xs text-gray-400 shrink-0">({count})</span>
             </label>
           ))}
         </div>
@@ -289,6 +328,25 @@ function FilterGroup({ filter, options, selected, onToggle }: {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function Section({ title, open, onToggle, children, badge = 0 }: {
+  title: string; open: boolean; onToggle: () => void; children: React.ReactNode; badge?: number;
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`flex w-full items-center justify-between gap-2 text-left text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 hover:text-brand`}
+      >
+        <span>{title}{badge > 0 && <span className="ml-1.5 normal-case text-brand">({badge})</span>}</span>
+        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} />
+      </button>
+      <div className={open ? "" : "hidden"}>{children}</div>
     </div>
   );
 }

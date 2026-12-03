@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Zap, Users, MapPin, Award, Target, Eye, Heart, Building, TrendingUp } from "lucide-react";
+import { ChevronRight, Users, MapPin, Target, Eye, Heart, Building, TrendingUp } from "lucide-react";
 
 export default function NosotrosPage() {
   return (
@@ -27,12 +27,10 @@ export default function NosotrosPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+      <div className="grid grid-cols-2 gap-4 mb-12">
         {[
-          { icon: Zap, value: "25,000+", label: "Productos en catálogo" },
           { icon: Users, value: "500+", label: "Clientes activos" },
           { icon: MapPin, value: "2", label: "Sucursales en CDMX" },
-          { icon: Award, value: "50+", label: "Años de experiencia" },
         ].map(({ icon: Icon, value, label }) => (
           <div key={label} className="bg-white rounded-2xl border border-gray-100 p-5 text-center">
             <Icon className="w-6 h-6 text-brand mx-auto mb-2" />
@@ -68,7 +66,7 @@ export default function NosotrosPage() {
             { year: "1990", title: "Expansión de catálogo", desc: "Se incorporan marcas internacionales líderes como Schneider Electric, Philips y 3M." },
             { year: "2005", title: "Segunda sucursal", desc: "Se abre la sucursal de Tacuba para atender la zona poniente de la ciudad." },
             { year: "2020", title: "Transformación digital", desc: "Inicio del proceso de digitalización con catálogos en línea y atención por WhatsApp." },
-            { year: "2026", title: "E-Commerce", desc: "Lanzamiento de la tienda en línea con envíos a toda la República Mexicana." },
+            { year: "2026", title: "E-Commerce", desc: "Lanzamiento de la tienda en línea con envío gratis en CDMX y área metropolitana." },
           ].map((item, i) => (
             <div key={item.year} className="flex gap-4">
               <div className="flex flex-col items-center">
@@ -90,7 +88,7 @@ export default function NosotrosPage() {
       {/* Branches */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
         {[
-          { name: "Sucursal Matriz — Iztapalapa", address: "Calz. Ermita Iztapalapa 111, El Prado, 09410, CDMX", phone: "55 1789 6003", wa: "55 1789 6003" },
+          { name: "Sucursal Matriz — Iztapalapa", address: "Calz. Ermita Iztapalapa 111, El Prado, 09410, CDMX", phone: "55 5539 8186 / 55 5539 6882", wa: "55 1789 6003" },
           { name: "Sucursal Tacuba", address: "Felipe Carrillo Puerto 370, Tacuba, CDMX", phone: "55 5386 0755", wa: "55 7070 5324" },
         ].map((branch) => (
           <div key={branch.name} className="bg-white rounded-2xl border border-gray-100 p-6">
