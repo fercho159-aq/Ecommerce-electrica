@@ -131,7 +131,7 @@ export default function ContactoPage() {
 
           {/* WhatsApp CTA */}
           <a
-            href="https://wa.me/525517896003?text=Hola,%20necesito%20información"
+            href="/wa?text=Hola,%20necesito%20información"
             target="_blank"
             rel="noopener noreferrer"
             className="block bg-[#25D366] text-white rounded-2xl p-5 text-center hover:opacity-90 transition-opacity"

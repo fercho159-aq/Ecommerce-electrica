@@ -134,7 +134,7 @@ export default function Header() {
 
             {/* WhatsApp */}
             <a
-              href="https://wa.me/525517896003?text=Hola,%20me%20interesa%20cotizar%20material%20eléctrico"
+              href="/wa?text=Hola,%20me%20interesa%20cotizar%20material%20eléctrico"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-green text-white text-xs font-semibold rounded-lg hover:opacity-90 transition-opacity"

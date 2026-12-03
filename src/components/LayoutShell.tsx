@@ -17,7 +17,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       <Header />
       <main className="flex-1 pb-16 md:pb-0">{children}</main>
       <a
-        href="https://wa.me/525517896003?text=Hola,%20me%20interesa%20cotizar%20material%20eléctrico"
+        href="/wa?text=Hola,%20me%20interesa%20cotizar%20material%20eléctrico"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Cotizar por WhatsApp"

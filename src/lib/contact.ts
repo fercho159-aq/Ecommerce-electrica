@@ -1,5 +1,7 @@
-export const WHATSAPP_NUMBER = "525517896003";
-export const WHATSAPP_DISPLAY = "55 1789 6003";
+// Líneas que reciben cotizaciones; /wa las reparte una y una. La primera es la que se muestra.
+export const WHATSAPP_NUMBERS = ["525537049622"];
+export const WHATSAPP_NUMBER = WHATSAPP_NUMBERS[0];
+export const WHATSAPP_DISPLAY = "55 3704 9622";
 
 // Teléfonos de llamada (no WhatsApp)
 export const CALL_PHONES = [
@@ -17,5 +19,5 @@ export const SOCIAL = {
 };
 
 export function whatsappUrl(text: string): string {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  return `/wa?text=${encodeURIComponent(text)}`;
 }
