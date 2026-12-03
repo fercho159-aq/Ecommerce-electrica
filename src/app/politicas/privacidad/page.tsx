@@ -13,7 +13,7 @@ export default function PrivacidadPage() {
       <div className="prose prose-sm text-gray-600 space-y-4">
         <p><strong>Eléctrica San Miguel S.A. de C.V.</strong>, con domicilio en Calz. Ermita Iztapalapa 111, Col. El Prado, Iztapalapa, C.P. 09410, Ciudad de México, es responsable del tratamiento de sus datos personales.</p>
         <h2 className="text-lg font-bold text-dark mt-6">Datos que recopilamos</h2>
-        <p>Recopilamos los siguientes datos personales: nombre completo, correo electrónico, número telefónico, dirección de envío, RFC (cuando se solicite facturación) y datos de pago procesados por MercadoPago.</p>
+        <p>Recopilamos los siguientes datos personales: nombre completo, correo electrónico, número telefónico, dirección de envío y RFC (cuando se solicite facturación).</p>
         <h2 className="text-lg font-bold text-dark mt-6">Finalidad del tratamiento</h2>
         <p>Sus datos serán utilizados para: procesamiento de pedidos y envíos, facturación, comunicación sobre el estado de su compra, servicio al cliente, y envío de información promocional (con su consentimiento).</p>
         <h2 className="text-lg font-bold text-dark mt-6">Seguridad de datos</h2>

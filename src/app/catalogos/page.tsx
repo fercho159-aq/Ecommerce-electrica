@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-");
 
-export default async function CatalogosPage() {
+export default async function CatalogosPage({ searchParams }: { searchParams: Promise<{ marca?: string }> }) {
+  const { marca } = await searchParams; // el chip de marca abre su grupo (un <a href="#x"> solo hace scroll)
   const catalogos = await getCatalogs();
   const porMarca = new Map<string, typeof catalogos>();
   for (const c of catalogos) porMarca.set(c.brand, [...(porMarca.get(c.brand) ?? []), c]);
@@ -29,7 +30,7 @@ export default async function CatalogosPage() {
       {/* Índice de marcas + una sección plegable por marca (con cientos de PDFs sigue navegable) */}
       <div className="flex flex-wrap justify-center gap-2 mb-8">
         {marcas.map(([brand, items]) => (
-          <a key={brand} href={`#${slug(brand)}`} className="px-3 py-1 bg-gray-100 hover:bg-brand hover:text-white text-gray-600 text-xs font-medium rounded-full transition-colors">
+          <a key={brand} href={`?marca=${slug(brand)}#${slug(brand)}`} className="px-3 py-1 bg-gray-100 hover:bg-brand hover:text-white text-gray-600 text-xs font-medium rounded-full transition-colors">
             {brand} <span className="opacity-60">{items.length}</span>
           </a>
         ))}
@@ -37,7 +38,7 @@ export default async function CatalogosPage() {
 
       <div className="space-y-3">
         {marcas.map(([brand, items]) => (
-          <details key={brand} id={slug(brand)} open={marcas.length === 1} className="group bg-white rounded-2xl border border-gray-100 scroll-mt-24">
+          <details key={brand} id={slug(brand)} open={marcas.length === 1 || slug(brand) === marca} className="group bg-white rounded-2xl border border-gray-100 scroll-mt-24">
             <summary className="flex items-center justify-between px-5 py-4 cursor-pointer list-none font-bold text-dark">
               <span>{brand} <span className="text-xs font-medium text-gray-400">({items.length})</span></span>
               <ChevronRight className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-90" />
