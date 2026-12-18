@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, currentSession } from "@/lib/auth";
 
 // Solo rol admin. El auxiliar puede productos, upload, importar y plantilla (todo lo demás).
-const ADMIN_ONLY = ["/admin/configuracion", "/admin/usuarios", "/api/admin/catalogs", "/api/admin/users"];
+const ADMIN_ONLY = ["/admin/configuracion", "/admin/usuarios", "/api/admin/catalogs", "/api/admin/banners", "/api/admin/users"];
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/");
 
 function adminOnly(pathname: string, method: string) {

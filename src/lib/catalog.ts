@@ -99,6 +99,25 @@ export function searchProducts(q: string, limit?: number) {
   return query(where, params, limit ? `limit ${Math.floor(limit)}` : "");
 }
 
+/** Marcas que coinciden con la consulta (sin acentos ni mayúsculas): prefijo de la marca o de alguna palabra. */
+export function matchBrands(rows: { brand: string; count: number }[], q: string) {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+  const nq = norm(q);
+  if (nq.length < 2) return [];
+  const hits = rows.flatMap((r) => {
+    const nb = norm(r.brand);
+    const first = nb.startsWith(nq);
+    return first || (" " + nb).includes(" " + nq) ? [{ ...r, first }] : [];
+  });
+  hits.sort((a, b) => Number(b.first) - Number(a.first) || b.count - a.count);
+  return hits.slice(0, 3).map(({ brand, count }) => ({ brand, count }));
+}
+
+export async function searchBrands(q: string) {
+  const { rows } = await pool.query("select brand, count(*)::int as count from products where active and brand <> '' group by brand");
+  return matchBrands(rows, q);
+}
+
 export async function getCategories(): Promise<Category[]> {
   const { rows } = await pool.query("select category, count(*)::int as n from products where active group by category");
   const counts = new Map(rows.map((r) => [r.category as string, r.n as number]));

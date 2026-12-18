@@ -1,29 +1,16 @@
 import Link from "next/link";
 import { Zap, Lightbulb, Shield, Wrench, ArrowRight, Truck, Award, ChevronRight, PipetteIcon, ToggleLeft, TrendingDown, Cylinder } from "lucide-react";
 import { getFeaturedProducts, getCategories } from "@/lib/catalog";
+import { getBanners } from "@/lib/banners";
+import { HOME_BRANDS } from "@/data/brands";
 import FeaturedCarousel from "@/components/FeaturedCarousel";
+import HeroCarousel from "@/components/HeroCarousel";
 import Calculators from "@/components/Calculators";
 
 const categoryIcons: Record<string, React.ElementType> = {
   cable: Zap, lightbulb: Lightbulb, pipe: PipetteIcon,
   switch: ToggleLeft, shield: Shield, wrench: Wrench,
 };
-
-// Marcas con artículos en la tabla del cliente; sin logo se muestra el nombre.
-const brands: { name: string; logo?: string }[] = [
-  { name: "Tecnolite", logo: "/marcas/tecnolite.png" },
-  { name: "Simon", logo: "/marcas/simon.png" },
-  { name: "Bticino" },
-  { name: "Crouse Hinds" },
-  { name: "Square D" },
-  { name: "Legrand" },
-  { name: "Leviton", logo: "/marcas/leviton.svg" },
-  { name: "Condumex", logo: "/marcas/condumex.svg" },
-  { name: "Philips", logo: "/marcas/philips.svg" },
-  { name: "Construlita" },
-  { name: "Klein Tools", logo: "/marcas/klein-tools.png" },
-  { name: "3M", logo: "/marcas/3m.svg" },
-];
 
 const moreCalculators = [
   { icon: TrendingDown, title: "Caída de tensión" },
@@ -34,11 +21,17 @@ const moreCalculators = [
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [featured, categories] = await Promise.all([getFeaturedProducts(), getCategories()]);
+  const [featured, categories, banners] = await Promise.all([getFeaturedProducts(), getCategories(), getBanners()]);
 
   return (
     <>
-      {/* Hero */}
+      {/* Hero: banners del panel; sin banners activos, el hero fijo */}
+      {banners.length > 0 ? (
+        <>
+          <h1 className="sr-only">Eléctrica San Miguel, tu proveedor de material eléctrico de confianza</h1>
+          <HeroCarousel banners={banners} />
+        </>
+      ) : (
       <section className="relative overflow-hidden">
         <div className="absolute inset-0">
           <img
@@ -48,7 +41,7 @@ export default async function HomePage() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-navy-dark via-navy/90 to-navy/40" />
         </div>
-        <div className="max-w-7xl mx-auto px-4 py-16 md:py-24 relative">
+        <div className="max-w-[1600px] mx-auto px-4 py-16 md:py-24 relative">
           <div className="max-w-2xl">
             <div className="mb-6">
               <img src="/logo.png" alt="Eléctrica San Miguel" className="h-16 w-auto" />
@@ -95,10 +88,11 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Benefits bar */}
       <section className="bg-gray-50 border-y border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-[1600px] mx-auto px-4 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               { icon: Truck, title: "Envío gratis", desc: "CDMX y área metropolitana" },
@@ -119,7 +113,7 @@ export default async function HomePage() {
       </section>
 
       {/* Categories */}
-      <section className="max-w-7xl mx-auto px-4 py-12">
+      <section className="max-w-[1600px] mx-auto px-4 py-12">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-2xl font-bold text-dark">Categorías</h2>
@@ -151,7 +145,7 @@ export default async function HomePage() {
 
       {/* Featured products */}
       <section className="bg-gray-50 py-12">
-        <div className="max-w-7xl mx-auto px-4">
+        <div className="max-w-[1600px] mx-auto px-4">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-dark">Productos Destacados</h2>
@@ -166,21 +160,17 @@ export default async function HomePage() {
       </section>
 
       {/* Brands */}
-      <section className="max-w-7xl mx-auto px-4 py-12">
+      <section className="max-w-[1600px] mx-auto px-4 py-12">
         <h2 className="text-center text-lg font-bold text-dark mb-6">Marcas que distribuimos</h2>
         <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-          {brands.map((brand) => (
+          {HOME_BRANDS.map(({ name, brand, logo }) => (
             <Link
-              key={brand.name}
-              href={`/productos?q=${encodeURIComponent(brand.name)}`}
-              title={brand.name}
+              key={name}
+              href={`/productos?marca=${encodeURIComponent(brand)}`}
+              title={name}
               className="h-20 px-4 flex items-center justify-center bg-white rounded-2xl border border-gray-100 hover:border-brand/20 hover:shadow-md transition-all"
             >
-              {brand.logo ? (
-                <img src={brand.logo} alt={brand.name} loading="lazy" className="max-h-9 max-w-full w-auto object-contain" />
-              ) : (
-                <span className="font-bold text-steel text-center">{brand.name}</span>
-              )}
+              <img src={logo} alt={name} loading="lazy" className="max-h-11 max-w-full w-auto object-contain" />
             </Link>
           ))}
         </div>
@@ -188,7 +178,7 @@ export default async function HomePage() {
 
       {/* CTA */}
       <section className="bg-gradient-to-r from-navy-dark to-navy">
-        <div className="max-w-7xl mx-auto px-4 py-12 text-center">
+        <div className="max-w-[1600px] mx-auto px-4 py-12 text-center">
           <h2 className="text-2xl md:text-3xl font-bold text-white">
             ¿Necesitas una cotización especial?
           </h2>
@@ -215,7 +205,7 @@ export default async function HomePage() {
       </section>
       {/* Calculators */}
       <section className="bg-gray-50 py-12">
-        <div className="max-w-7xl mx-auto px-4">
+        <div className="max-w-[1600px] mx-auto px-4">
           <div className="flex items-center justify-between mb-6 gap-4">
             <div>
               <h2 className="text-2xl font-bold text-dark">Calculadoras eléctricas</h2>

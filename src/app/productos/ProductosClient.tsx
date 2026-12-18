@@ -65,22 +65,33 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const isOpen = (key: string, def: boolean) => openMap[key] ?? def;
   const flip = (key: string, def: boolean) => setOpenMap((m) => ({ ...m, [key]: !(m[key] ?? def) }));
 
-  const nav = (patch: Partial<CatalogState>) =>
+  // Cualquier navegación cancela la búsqueda en espera: si no, llegaría después con el estado viejo y borraría el filtro.
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const nav = (patch: Partial<CatalogState>) => {
+    clearTimeout(searchTimer.current);
     startTransition(() => router.push(toHref({ ...state, limit: PAGE_SIZE, ...patch }), { scroll: false }));
+  };
   const catHref = (cat: string, sub = "") => toHref({ cat, sub, q: state.q, sort: state.sort, limit: PAGE_SIZE, sel: {} });
 
   // Búsqueda con espera corta para no navegar en cada tecla.
   useEffect(() => setQuery(state.q), [state.q]);
-  useEffect(() => {
-    if (query.trim() === state.q) return;
-    const t = setTimeout(() => startTransition(() => router.replace(toHref({ ...state, q: query.trim(), limit: PAGE_SIZE }), { scroll: false })), 350);
-    return () => clearTimeout(t);
-  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const search = (q: string) => {
+    clearTimeout(searchTimer.current);
+    startTransition(() => router.replace(toHref({ ...state, q, limit: PAGE_SIZE }), { scroll: false }));
+  };
+  const onType = (v: string) => {
+    setQuery(v);
+    clearTimeout(searchTimer.current);
+    if (v.trim() !== state.q) searchTimer.current = setTimeout(() => search(v.trim()), 350);
+  };
 
   const toggle = (attr: string, value: string) => {
     const cur = state.sel[attr] ?? [];
     nav({ sel: { ...state.sel, [attr]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } });
   };
+
+  const clearAll = () => { setQuery(""); nav({ cat: "", sub: "", q: "", sel: {} }); };
 
   const taxCat = TAXONOMY.find((c) => c.slug === state.cat);
   const taxSub = taxCat?.subcategories.find((s) => s.slug === state.sub);
@@ -106,7 +117,7 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const subs = taxCat ? taxCat.subcategories.filter((s) => subCounts[s.slug]) : [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6">
+    <div className="max-w-[1600px] mx-auto px-4 py-6">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-gray-400 mb-4">
         <Link href="/" className="hover:text-brand">Inicio</Link>
@@ -130,10 +141,28 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 z-10 pointer-events-none" />
               <SearchSuggest
                 value={query}
-                onChange={setQuery}
-                onSubmit={(q) => startTransition(() => router.replace(toHref({ ...state, q, limit: PAGE_SIZE }), { scroll: false }))}
+                onChange={onType}
+                onSubmit={search}
+                onBrand={(b) => { setQuery(""); nav({ cat: "", sub: "", q: "", sel: { brand: [b] } }); }}
                 className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               />
+            </div>
+
+            {/* Filtros aplicados: siempre visibles, también en móvil con el panel cerrado */}
+            <div className={activeCount > 0 ? "" : "hidden lg:block"}>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h2 className="text-sm font-bold text-dark">Filtrar por</h2>
+                {activeCount > 0 && (
+                  <button type="button" onClick={clearAll} className="text-xs font-medium text-brand hover:underline">Limpiar</button>
+                )}
+              </div>
+              {activeCount === 0 && <p className="text-xs text-gray-500">Sin filtros aplicados</p>}
+              <div className="flex flex-wrap gap-2">
+                {taxCat && <Chip label={taxCat.name} onRemove={() => nav({ cat: "", sub: "", sel: {} })} />}
+                {taxSub && <Chip label={taxSub.name} onRemove={() => nav({ sub: "", sel: {} })} />}
+                {state.q && <Chip label={`“${state.q}”`} onRemove={() => { setQuery(""); nav({ q: "" }); }} />}
+                {selected.map(({ attr, v }) => <Chip key={attr + v} label={v} onRemove={() => toggle(attr, v)} />)}
+              </div>
             </div>
 
             {/* Móvil: todos los filtros en un panel desplegable (cerrado por defecto) */}
@@ -194,7 +223,7 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
             {/* Móvil: limpiar y volver a los resultados */}
             <div className="lg:hidden sticky bottom-2 flex gap-2 pr-16">
               {activeCount > 0 && (
-                <button type="button" onClick={() => { setQuery(""); nav({ cat: "", sub: "", q: "", sel: {} }); }}
+                <button type="button" onClick={clearAll}
                   className="px-4 py-2.5 text-sm font-medium bg-white text-gray-700 border border-gray-200 rounded-xl shadow">Limpiar</button>
               )}
               <button type="button" onClick={goResults} className="flex-1 px-4 py-2.5 text-sm font-semibold bg-brand text-white rounded-xl shadow">
@@ -226,34 +255,10 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
             </div>
           </div>
 
-          {/* Active filters */}
-          {(selected.length > 0 || state.q) && (
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              {state.q && (
-                <span className="flex items-center gap-1 px-2 py-1 bg-brand-50 text-brand text-xs font-medium rounded-lg">
-                  &ldquo;{state.q}&rdquo;
-                  <button onClick={() => { setQuery(""); nav({ q: "" }); }} aria-label="Quitar búsqueda"><X className="w-3 h-3" /></button>
-                </span>
-              )}
-              {selected.map(({ attr, v }) => (
-                <span key={attr + v} className="flex items-center gap-1 px-2 py-1 bg-brand-50 text-brand text-xs font-medium rounded-lg">
-                  {v}
-                  <button onClick={() => toggle(attr, v)} aria-label={`Quitar ${v}`}><X className="w-3 h-3" /></button>
-                </span>
-              ))}
-              <button
-                onClick={() => { setQuery(""); nav({ q: "", sel: {} }); }}
-                className="text-xs text-gray-500 hover:text-brand"
-              >
-                Limpiar filtros
-              </button>
-            </div>
-          )}
-
           {/* Grid */}
           {products.length > 0 ? (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
                 {products.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
@@ -282,6 +287,15 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
         </div>
       </div>
     </div>
+  );
+}
+
+function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="flex items-center gap-1 pl-2 bg-brand-50 text-brand text-xs font-medium rounded-lg">
+      <span className="min-w-0 break-words">{label}</span>
+      <button type="button" onClick={onRemove} aria-label={`Quitar ${label}`} className="p-2"><X className="w-3 h-3" /></button>
+    </span>
   );
 }
 
@@ -336,7 +350,7 @@ function Section({ title, open, onToggle, children, badge = 0 }: {
   title: string; open: boolean; onToggle: () => void; children: React.ReactNode; badge?: number;
 }) {
   return (
-    <div>
+    <div className="border-t border-gray-200 pt-4">
       <button
         type="button"
         onClick={onToggle}

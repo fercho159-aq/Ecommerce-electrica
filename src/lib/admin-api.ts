@@ -78,6 +78,10 @@ export interface Catalog {
 }
 export type CatalogInput = Partial<Omit<Catalog, "id">>;
 
+// GET /api/admin/banners → Banner[] (todos); POST → 201 Banner; PUT /[id] (parcial) → Banner; DELETE /[id] → OkResponse
+export interface Banner { id: number; title: string; image: string; imageMobile: string; href: string; active: boolean; sortOrder: number }
+export type BannerInput = Partial<Omit<Banner, "id">>;
+
 // Solo rol admin (el auxiliar recibe 403). Nunca se devuelve el hash de contraseña.
 // GET /api/admin/users → AdminUser[]; POST (email, role, password ≥10 requeridos) → 201 AdminUser | 400 | 409
 // PUT /[id] (parcial; password = restablecer) → AdminUser | 400 | 404 | 409; DELETE /[id] → OkResponse

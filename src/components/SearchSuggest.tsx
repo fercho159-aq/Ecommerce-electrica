@@ -9,6 +9,7 @@ type Props = {
   value: string;
   onChange: (v: string) => void;
   onSubmit?: (v: string) => void; // por defecto navega a /productos?q=
+  onBrand?: (brand: string) => void; // por defecto navega a /productos?marca=
   className?: string;
   boxClassName?: string;
   autoFocus?: boolean;
@@ -16,10 +17,11 @@ type Props = {
 };
 
 /** Input con desplegable de sugerencias (productos) tipo Amazon. */
-export default function SearchSuggest({ value, onChange, onSubmit, className, boxClassName = "", autoFocus, placeholder = "Buscar productos..." }: Props) {
+export default function SearchSuggest({ value, onChange, onSubmit, onBrand, className, boxClassName = "", autoFocus, placeholder = "Buscar productos..." }: Props) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<Product[]>([]);
+  const [brands, setBrands] = useState<{ brand: string; count: number }[]>([]);
   const [open, setOpen] = useState(false);
   const listId = useId();
   const [active, setActive] = useState(-1);
@@ -27,12 +29,14 @@ export default function SearchSuggest({ value, onChange, onSubmit, className, bo
 
   useEffect(() => {
     const q = value.trim();
-    if (q.length < 2) { setItems([]); setEmptyFor(""); return; }
+    if (q.length < 2) { setItems([]); setBrands([]); setEmptyFor(""); return; }
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       fetch(`/api/products/search?q=${encodeURIComponent(q)}&limit=8`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((d: Product[]) => { setItems(d); setActive(-1); setEmptyFor(d.length ? "" : q); })
+        .then((r) => (r.ok ? r.json() : { brands: [], products: [] }))
+        .then((d: { brands: { brand: string; count: number }[]; products: Product[] }) => {
+          setBrands(d.brands); setItems(d.products); setActive(-1); setEmptyFor(d.brands.length || d.products.length ? "" : q);
+        })
         .catch(() => {});
     }, 200);
     return () => { clearTimeout(t); ctrl.abort(); };
@@ -44,8 +48,16 @@ export default function SearchSuggest({ value, onChange, onSubmit, className, bo
     return () => document.removeEventListener("mousedown", out);
   }, []);
 
-  const noResults = open && items.length === 0 && emptyFor !== "" && emptyFor === value.trim();
-  const show = open && items.length > 0;
+  const total = brands.length + items.length; // opciones: primero marcas, luego productos
+  const noResults = open && total === 0 && emptyFor !== "" && emptyFor === value.trim();
+  const show = open && total > 0;
+  const pickBrand = (b: string) => {
+    setOpen(false);
+    if (onBrand) return onBrand(b);
+    onChange("");
+    router.push(`/productos?marca=${encodeURIComponent(b)}`);
+  };
+  const pick = (i: number) => (i < brands.length ? pickBrand(brands[i].brand) : go(`/producto/${items[i - brands.length].slug}`));
   const go = (href: string) => { setOpen(false); router.push(href); };
   const submit = () => {
     const q = value.trim();
@@ -56,15 +68,15 @@ export default function SearchSuggest({ value, onChange, onSubmit, className, bo
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      if (!items.length) return;
+      if (!total) return;
       e.preventDefault();
       setOpen(true);
-      const n = items.length;
+      const n = total;
       setActive((a) => (e.key === "ArrowDown" ? (a + 1) % n : (a - 1 + n) % n));
     } else if (e.key === "Escape") setOpen(false);
     else if (e.key === "Enter") {
       e.preventDefault();
-      if (show && active >= 0) go(`/producto/${items[active].slug}`); else submit();
+      if (show && active >= 0) pick(active); else submit();
     }
   };
 
@@ -89,7 +101,20 @@ export default function SearchSuggest({ value, onChange, onSubmit, className, bo
       />
       {show && (
         <ul id={listId} role="listbox" className="absolute left-0 top-full mt-1 w-[min(22rem,calc(100vw-2rem))] max-h-[50vh] overscroll-contain overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl z-50 py-1">
-          {items.map((p, i) => (
+          {brands.map((b, i) => (
+            <li key={b.brand} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+              <a
+                href={`/productos?marca=${encodeURIComponent(b.brand)}`}
+                onClick={(e) => { e.preventDefault(); pickBrand(b.brand); }}
+                onMouseEnter={() => setActive(i)}
+                className={`flex items-center justify-between gap-3 px-3 py-2 ${i === active ? "bg-brand-50" : ""}`}
+              >
+                <span className="text-sm text-gray-800 truncate">{b.brand} <span className="text-xs text-gray-500">· Marca</span></span>
+                <span className="text-xs text-gray-500 shrink-0">{b.count} productos</span>
+              </a>
+            </li>
+          ))}
+          {items.map((p, k) => { const i = brands.length + k; return (
             <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <a
                 href={`/producto/${p.slug}`}
@@ -106,7 +131,7 @@ export default function SearchSuggest({ value, onChange, onSubmit, className, bo
                 </span>
               </a>
             </li>
-          ))}
+          ); })}
           <li>
             <button type="button" onClick={submit} className="w-full text-left px-3 py-2 text-sm font-medium text-brand hover:bg-brand-50">
               Ver todos los resultados de &ldquo;{value.trim()}&rdquo;

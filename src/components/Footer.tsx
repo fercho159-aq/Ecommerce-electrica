@@ -13,7 +13,7 @@ export default function Footer() {
   return (
     <footer className="bg-navy text-white pb-36 md:pb-0">
       {/* Main footer */}
-      <div className="max-w-7xl mx-auto px-4 py-12">
+      <div className="max-w-[1600px] mx-auto px-4 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Brand */}
           <div>
@@ -84,7 +84,7 @@ export default function Footer() {
 
       {/* Copyright */}
       <div className="border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="max-w-[1600px] mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-center gap-3">
           <p className="text-xs text-white/60">
             &copy; 2026 Eléctrica San Miguel. Todos los derechos reservados.
           </p>

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Pool, PoolClient } from "pg";
 import type { Product } from "@/data/products";
-import type { CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
+import type { BannerInput, CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
 import { DEFAULT_ORDER, pool, toProduct } from "@/lib/catalog";
 import { TAXONOMY } from "@/data/taxonomy";
 import { isUrl, validateProductInput, type Taxonomy } from "@/lib/excel-import";
@@ -139,6 +139,42 @@ export function validateCatalog(raw: unknown, create: boolean): Record<string, u
   if (r.file !== undefined) {
     if (r.file !== "" && !isUrl(r.file)) throw new AdminError(400, "file debe ser una URL que empiece con / o https:// (o vacío)", "file");
     out.file = r.file;
+  }
+  if (r.sortOrder !== undefined) {
+    if (!Number.isInteger(r.sortOrder)) throw new AdminError(400, "sortOrder debe ser entero", "sortOrder");
+    out.sort_order = r.sortOrder;
+  }
+  return out;
+}
+
+// ---- Banners ----
+
+export const BANNER_FIELDS = `id, title, image, image_mobile as "imageMobile", href, active, sort_order as "sortOrder"`;
+
+/** href de banner: vacío, ruta propia ("/x", no "//" ni "/\") o https://. Bloquea javascript: y similares. */
+export const isBannerHref = (s: string) => s === "" || /^(\/(?![/\\])\S*|https:\/\/\S+)$/.test(s);
+
+/** Valida un body de banner; create exige title e image. Devuelve columnas → valor. */
+export function validateBanner(raw: unknown, create: boolean): Record<string, unknown> {
+  const r = (raw && typeof raw === "object" ? raw : {}) as BannerInput;
+  const out: Record<string, unknown> = {};
+  for (const k of ["title", "image"] as const) {
+    if (r[k] === undefined && !create) continue;
+    if (typeof r[k] !== "string" || !r[k]!.trim()) throw new AdminError(400, `${k} es obligatorio`, k);
+    out[k] = r[k]!.trim();
+  }
+  if (out.image !== undefined && !isUrl(out.image)) throw new AdminError(400, "image debe ser una URL que empiece con / o https://", "image");
+  if (r.imageMobile !== undefined) {
+    if (typeof r.imageMobile !== "string" || (r.imageMobile !== "" && !isUrl(r.imageMobile))) throw new AdminError(400, "imageMobile debe ser una URL que empiece con / o https:// (o vacío)", "imageMobile");
+    out.image_mobile = r.imageMobile;
+  }
+  if (r.href !== undefined) {
+    if (typeof r.href !== "string" || !isBannerHref(r.href.trim())) throw new AdminError(400, "href debe ser una ruta que empiece con / o una URL https:// (o vacío)", "href");
+    out.href = r.href.trim();
+  }
+  if (r.active !== undefined) {
+    if (typeof r.active !== "boolean") throw new AdminError(400, "active debe ser booleano", "active");
+    out.active = r.active;
   }
   if (r.sortOrder !== undefined) {
     if (!Number.isInteger(r.sortOrder)) throw new AdminError(400, "sortOrder debe ser entero", "sortOrder");

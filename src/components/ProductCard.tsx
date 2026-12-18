@@ -9,6 +9,7 @@ import ProductImage from "@/components/ProductImage";
 import { flyToCart } from "@/lib/flyToCart";
 import { useFavorites } from "@/store/favorites";
 import StatusDot from "@/components/StatusDot";
+import { brandLogo } from "@/data/brands";
 
 export function FavoriteButton({ id, className = "" }: { id: string; className?: string }) {
   const { ids, toggle } = useFavorites();
@@ -79,7 +80,13 @@ export default function ProductCard({ product }: { product: Product }) {
 
       {/* Info */}
       <div className="p-3 sm:p-4 flex-1 flex flex-col">
-        <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">{product.brand}</span>
+        <div className="h-5 flex items-center">
+          {brandLogo(product.brand) ? (
+            <img src={brandLogo(product.brand)} alt={product.brand} loading="lazy" className="h-5 max-w-[90px] object-contain object-left" />
+          ) : (
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">{product.brand}</span>
+          )}
+        </div>
         <h3 className="text-sm font-semibold text-dark mt-1 line-clamp-2 group-hover:text-brand transition-colors">
           {product.name}
         </h3>

@@ -67,7 +67,7 @@ export default function Header() {
 
       {/* Main header */}
       <header className="sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1600px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <img src="/logo.png" alt="Eléctrica San Miguel" className="h-10 w-auto" />
@@ -200,7 +200,7 @@ export default function Header() {
         {/* Mobile menu */}
         {mobileOpen && (
           <div className="lg:hidden border-t border-gray-100 bg-white">
-            <nav className="max-w-7xl mx-auto px-4 py-3 space-y-1">
+            <nav className="max-w-[1600px] mx-auto px-4 py-3 space-y-1">
               {navLinks.map((link) => (
                 <div key={link.href}>
                   <Link

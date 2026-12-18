@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Shield, MessageCircle, Minus, Plus, ClipboardList, FileDown } from "lucide-react";
+import { ChevronRight, Shield, MessageCircle, Minus, Plus, ClipboardList, FileText } from "lucide-react";
 import { getQuoteUrl, productCode, type Product, type Category } from "@/data/products";
+import { brandLogo } from "@/data/brands";
 import { useCart } from "@/store/cart";
 import ProductCard, { FavoriteButton } from "@/components/ProductCard";
 import StatusDot from "@/components/StatusDot";
@@ -83,7 +84,11 @@ export default function ProductoClient({ product, category, variants, related }:
 
         {/* Details */}
         <div>
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{product.brand}</span>
+          {brandLogo(product.brand) ? (
+            <img src={brandLogo(product.brand)} alt={product.brand} className="h-8 max-w-[140px] object-contain object-left" />
+          ) : (
+            <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{product.brand}</span>
+          )}
           <h1 className="text-2xl md:text-3xl font-bold text-dark mt-1 break-words">{product.name}</h1>
 
           <div className="flex items-center gap-2 mt-2">
@@ -180,9 +185,9 @@ export default function ProductoClient({ product, category, variants, related }:
               <ul className="space-y-2">
                 {product.datasheets.map((d) => (
                   <li key={d.url}>
-                    <a href={d.url} target="_blank" rel="noopener noreferrer" download
+                    <a href={d.url} target="_blank" rel="noopener noreferrer"
                       className="flex items-center gap-2 px-4 py-3 border border-brand rounded-xl text-sm font-semibold text-brand hover:bg-brand hover:text-white transition-colors break-words">
-                      <FileDown className="w-4 h-4 shrink-0" /> {d.label || "Ficha técnica"} (PDF)
+                      <FileText className="w-4 h-4 shrink-0" /> {d.label || "Ficha técnica"} (PDF)
                     </a>
                   </li>
                 ))}
