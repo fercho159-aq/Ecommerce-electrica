@@ -91,7 +91,7 @@ export const TAXONOMY: TaxCategory[] = [
     ],
   },
   {
-    slug: "placas-apagadores-contactos", name: "Placas, apagadores y contactos", icon: "switch",
+    slug: "placas-apagadores-contactos", name: "Apagadores, contactos y accesorios", icon: "switch",
     description: "Apagadores, contactos, clavijas (incluida la línea industrial), placas y sus versiones inteligentes",
     subcategories: [
       {

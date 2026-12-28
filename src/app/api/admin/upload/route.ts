@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { AdminError, handle } from "@/lib/admin-products";
+import { denyUnlessSession } from "@/lib/auth";
 
 const MB = 1024 * 1024;
 const LIMITS = { image: 8 * MB, pdf: 30 * MB };
@@ -17,6 +18,8 @@ function sniff(b: Buffer): "jpg" | "png" | "webp" | "pdf" | null {
 }
 
 export const POST = (req: NextRequest) => handle(async () => {
+  const denied = await denyUnlessSession();
+  if (denied) return denied;
   // formData() lee todo a memoria: corta antes los cuerpos claramente excesivos.
   if (Number(req.headers.get("content-length")) > LIMITS.pdf + MB) throw new AdminError(413, "El archivo supera 30 MB", "file");
   const form = await req.formData().catch(() => null);

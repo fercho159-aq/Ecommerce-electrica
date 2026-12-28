@@ -7,24 +7,19 @@ import { useFavorites } from "@/store/favorites";
 import { CALL_PHONES, HOURS, WHATSAPP_DISPLAY, whatsappUrl } from "@/lib/contact";
 import SearchSuggest from "@/components/SearchSuggest";
 import { getCartQuoteUrl } from "@/data/products";
+import { TAXONOMY } from "@/data/taxonomy";
+import CategoryIcon from "@/components/CategoryIcon";
 import ProductImage from "@/components/ProductImage";
 import {
   ShoppingCart, Menu, X, Search, Phone, ChevronDown, Heart, User,
-  Zap, Lightbulb, PipetteIcon, ToggleLeft, Shield, FileText, Home, Wrench,
+  Zap, FileText, Home,
 } from "lucide-react";
 
 const navLinks = [
   { href: "/", label: "Inicio", icon: Home },
   {
     href: "/productos", label: "Productos", icon: Zap,
-    children: [
-      { href: "/productos?cat=iluminacion", label: "Iluminación", icon: Lightbulb },
-      { href: "/productos?cat=placas-apagadores-contactos", label: "Placas, apagadores y contactos", icon: ToggleLeft },
-      { href: "/productos?cat=cables-conductores", label: "Cables y conductores", icon: Zap },
-      { href: "/productos?cat=canalizacion-tuberia", label: "Canalización y tubería", icon: PipetteIcon },
-      { href: "/productos?cat=control-distribucion", label: "Control y distribución", icon: Shield },
-      { href: "/productos?cat=herramientas-varios", label: "Herramientas y varios", icon: Wrench },
-    ],
+    children: TAXONOMY.map((c) => ({ href: `/productos?cat=${c.slug}`, label: c.name, icon: c.icon })),
   },
   { href: "/catalogos", label: "Catálogos", icon: FileText },
   { href: "/contacto", label: "Contacto", icon: Phone },
@@ -93,7 +88,7 @@ export default function Header() {
                           href={child.href}
                           className="flex items-center gap-2.5 px-3 py-2.5 text-sm text-gray-700 hover:text-brand hover:bg-brand-50 rounded-lg transition-colors"
                         >
-                          <child.icon className="w-4 h-4 text-gray-400" />
+                          <CategoryIcon icon={child.icon} className="w-5 h-5 shrink-0 text-gray-400" />
                           {child.label}
                         </Link>
                       ))}
@@ -220,7 +215,7 @@ export default function Header() {
                           onClick={() => setMobileOpen(false)}
                           className="flex items-center gap-2 px-3 py-2 text-xs text-gray-500 hover:text-brand hover:bg-brand-50 rounded-lg"
                         >
-                          <child.icon className="w-3.5 h-3.5" />
+                          <CategoryIcon icon={child.icon} className="w-4 h-4 shrink-0" />
                           {child.label}
                         </Link>
                       ))}

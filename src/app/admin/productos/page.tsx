@@ -56,6 +56,11 @@ export default function AdminProductsPage() {
   };
 
   const subs = cats.find((c) => c.slug === cat)?.subcategories;
+  // Al borrar el último de una página (que no es la primera), regresa una página; load() corre al cambiar page.
+  const deleted = () => {
+    setEditing(null);
+    if (page > 1 && data.items.length === 1) setPage(page - 1); else load();
+  };
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
 
   return (
@@ -156,6 +161,7 @@ export default function AdminProductsPage() {
           labels={labels}
           onClose={() => setEditing(null)}
           onSaved={(p) => { setEditing(null); if (editing === "new") load(); else replaceRow(p); }}
+          onDeleted={deleted}
         />
       )}
     </div>

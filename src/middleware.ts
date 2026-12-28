@@ -37,6 +37,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  // upload e importar validan la sesión en su propia ruta: con middleware en Node, Next 15.5 responde 500
+  // ("Response body object should not be disturbed or locked") a los cuerpos de varios MB.
+  matcher: ["/admin/:path*", "/api/admin/((?!(?:upload|importar)$).*)"],
   runtime: "nodejs", // Next 15.5: middleware en Node para usar node:crypto y pg
 };

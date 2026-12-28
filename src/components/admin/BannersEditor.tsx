@@ -79,6 +79,7 @@ export default function BannersEditor() {
         <h2 className="text-sm font-semibold text-navy">Banners de la portada</h2>
         <button onClick={() => { setForm({ ...empty }); setErr(null); }} className="inline-flex items-center gap-1 text-xs font-medium text-navy hover:underline"><Plus className="w-3.5 h-3.5" /> Nuevo banner</button>
       </div>
+      <p className="text-xs text-gray-500 -mt-2">Medidas recomendadas: computadora 1920×450 px, celular 800×800 px. JPG, PNG o WEBP de hasta 8 MB.</p>
 
       <ul className="divide-y divide-gray-100">
         {list.map((b) => (

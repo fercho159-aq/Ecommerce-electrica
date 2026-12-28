@@ -22,3 +22,7 @@ assert.deepEqual(names("zzz"), []);
 assert.deepEqual(names("t"), []);
 assert.equal(matchBrands(rows, "te").length, 3);
 console.log("ok");
+// Submarca: conserva la marca principal en parent.
+assert.deepEqual(matchBrands([{ brand: "Schneider", count: 9 }, { brand: "Telemecanique", count: 3, parent: "Schneider" }], "telem"),
+  [{ brand: "Telemecanique", count: 3, parent: "Schneider" }]);
+console.log("ok submarca");

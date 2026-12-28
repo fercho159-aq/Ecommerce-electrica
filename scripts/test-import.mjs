@@ -49,4 +49,36 @@ assert.equal(v({ images: ["/\t/evil.com/x.png"] }).ok, false);
 assert.deepEqual(m.parseDatasheet("Ficha técnica=/uploads/a.pdf"), { label: "Ficha técnica", url: "/uploads/a.pdf" });
 assert.deepEqual(m.parseDatasheet("https://x.com/a.pdf?b=1"), { label: "a.pdf", url: "https://x.com/a.pdf?b=1" });
 assert.deepEqual(m.parseSpecs(m.formatSpecs({ Montaje: "Techo;Suspender", W: "9" })), { Montaje: "Techo,Suspender", W: "9" });
+
+// filtros, variantes, eliminar
+const filters = [
+  { label: "Marca", attr: "brand" },
+  { label: "Tipo de casquillo/base", attr: "casquillo", options: ["E27", "GU10"] },
+  { label: "Temperatura de color", attr: "temperatura", options: ["3000K Cálida"] },
+];
+const db2 = [{ id: "p1", sku: "A", model: "M1", active: true, category: "iluminacion", subcategory: "focos", attrs: { potencia: "9W", casquillo: "E14" } }];
+const plan = (...cells) => m.planImport(cells.map((c, i) => ({ fila: i + 2, cells: c })), (k, v) => db2.filter((p) => p[k] === v), tax,
+  (c, s) => (c === "iluminacion" && s === "focos" ? filters : []));
+
+let r = plan({ sku: "A", filtros: "tipo de casquillo/BASE: gu10; temperatura: 3000k calida; submarca: Square D", grupo_variantes: "fam-1", variante: "Blanco" });
+assert.deepEqual(r.ops[0].input, { sku: "A", variantGroup: "fam-1", variantLabel: "Blanco", attrs: { potencia: "9W", casquillo: "GU10", temperatura: "3000K Cálida", submarca: "Square D" } });
+assert.deepEqual(plan({ sku: "A", filtros: "casquillo: Raro" }).ops[0].input.attrs, { potencia: "9W", casquillo: "Raro" });
+assert.deepEqual(m.parseFilters("casquillo: gu10", filters, { casquillo: "gu10" }), { casquillo: "gu10" }); // lo guardado no se reescribe
+assert.match(plan({ sku: "A", filtros: "Voltaje: 127V" }).report.errores[0].mensaje, /Válidos: Tipo de casquillo\/base, Temperatura de color/);
+assert.match(plan({ sku: "A", filtros: "Marca: Philips" }).report.errores[0].mensaje, /columna marca/);
+assert.match(plan({ sku: "A", filtros: "sin dos puntos" }).report.errores[0].mensaje, /Filtro sin/);
+
+r = plan({ sku: "A", eliminar: "Sí", categoria: "no-existe", orden: "x" });
+assert.deepEqual(r.ops, [{ fila: 2, action: "eliminar", id: "p1", input: {} }]);
+assert.equal(r.report.eliminar, 1);
+r = plan({ sku: "Z", modelo: "M1", eliminar: "si" }, { eliminar: "si" }, { sku: "A", eliminar: "quizá" });
+assert.equal(r.ops.length, 0);
+assert.deepEqual(r.report.errores.map((e) => e.fila), [2, 3, 4]);
+assert.match(r.report.errores[0].mensaje, /no existe/);
+assert.equal(plan({ sku: "A", nombre: "x", eliminar: "no" }).ops[0].action, "actualizar");
+
+assert.deepEqual(m.parseImageName("3672.jpg"), { sku: "3672", orden: 1 });
+assert.deepEqual(m.parseImageName("3672_3.JPG"), { sku: "3672", orden: 3 });
+assert.deepEqual(m.parseImageName("AB-12-X_2.webp"), { sku: "AB-12-X", orden: 2 });
+assert.deepEqual(m.parseImageName("LED.9W.png"), { sku: "LED.9W", orden: 1 });
 console.log("ok");

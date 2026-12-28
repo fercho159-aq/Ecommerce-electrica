@@ -6,6 +6,7 @@ import type { Product } from "@/data/products";
 import type { BannerInput, CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
 import { DEFAULT_ORDER, pool, toProduct } from "@/lib/catalog";
 import { TAXONOMY } from "@/data/taxonomy";
+import { canonicalBrand } from "@/data/brands";
 import { isUrl, validateProductInput, type Taxonomy } from "@/lib/excel-import";
 
 export const TAXONOMY_SLUGS: Taxonomy = Object.fromEntries(TAXONOMY.map((c) => [c.slug, c.subcategories.map((s) => s.slug)]));
@@ -85,8 +86,16 @@ export async function getProduct(id: string, db: Db = pool): Promise<Product | u
   return rows[0] && toProduct(rows[0]);
 }
 
+/** Submarca (Square D) → brand principal + attrs.submarca. `attrs` son los que se conservan. */
+function applySubbrand(data: ProductInput, attrs: Record<string, string> = {}): ProductInput {
+  if (data.brand === undefined) return data;
+  const { brand, submarca } = canonicalBrand(data.brand);
+  return submarca ? { ...data, brand, attrs: { ...attrs, submarca } } : { ...data, brand };
+}
+
 /** data ya validado con create=true. */
-export async function createProduct(data: ProductInput, db: Db = pool): Promise<Product> {
+export async function createProduct(input: ProductInput, db: Db = pool): Promise<Product> {
+  const data = applySubbrand(input, input.attrs);
   let id = data.sku ? `esm-${slugify(data.sku)}` : `esm-${randomBytes(5).toString("hex")}`;
   if (await getProduct(id, db)) id = `${id}-${randomBytes(3).toString("hex")}`;
   const slug = await uniqueSlug(db, slugify([data.name, data.model].filter(Boolean).join(" ")));
@@ -101,7 +110,9 @@ export async function createProduct(data: ProductInput, db: Db = pool): Promise<
 }
 
 /** data ya validado; solo cambia las claves presentes. */
-export async function updateProduct(id: string, data: ProductInput, db: Db = pool): Promise<Product> {
+export async function updateProduct(id: string, input: ProductInput, db: Db = pool): Promise<Product> {
+  const keepAttrs = input.attrs === undefined && input.brand !== undefined && canonicalBrand(input.brand).submarca;
+  const data = applySubbrand(input, input.attrs ?? (keepAttrs ? (await getProduct(id, db))?.attrs : undefined));
   const entries = Object.entries(data).filter(([k]) => k in COLS);
   const sets = entries.map(([k], i) => `${COLS[k as keyof ProductInput]} = $${i + 2}`);
   try {
@@ -111,6 +122,14 @@ export async function updateProduct(id: string, data: ProductInput, db: Db = poo
     if (!rows[0]) throw new AdminError(404, "Producto no encontrado");
     return toProduct(rows[0]);
   } catch (e) { rethrowUnique(e, data.sku); }
+}
+
+/** Borra el producto y guarda su fila completa en productos_borrados, en una sola sentencia. */
+export async function deleteProduct(id: string, db: Db = pool): Promise<void> {
+  const { rowCount } = await db.query(
+    `with del as (delete from products where id = $1 returning to_jsonb(products) as data)
+     insert into productos_borrados (id, data) select $1, data from del`, [id]);
+  if (!rowCount) throw new AdminError(404, "Producto no encontrado");
 }
 
 /** Todos los productos (incluye inactivos) para exportar a Excel. */

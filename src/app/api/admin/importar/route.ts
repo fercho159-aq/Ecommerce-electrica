@@ -1,11 +1,15 @@
 import ExcelJS from "exceljs";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ImportReport } from "@/lib/admin-api";
-import { AdminError, createProduct, handle, TAXONOMY_SLUGS, updateProduct } from "@/lib/admin-products";
+import { findSubcategory } from "@/data/taxonomy";
+import { AdminError, createProduct, deleteProduct, handle, TAXONOMY_SLUGS, updateProduct } from "@/lib/admin-products";
+import { denyUnlessAdmin, denyUnlessSession } from "@/lib/auth";
 import { pool } from "@/lib/catalog";
 import { COLUMNS, planImport, type Cells, type Column, type Existing } from "@/lib/excel-import";
 
 export const POST = (req: NextRequest) => handle(async () => {
+  const noSession = await denyUnlessSession();
+  if (noSession) return noSession;
   const apply = req.nextUrl.searchParams.get("apply") === "1";
   const file = (await req.formData().catch(() => null))?.get("file");
   if (!(file instanceof File)) throw new AdminError(400, "Falta el archivo (campo file)", "file");
@@ -35,17 +39,23 @@ export const POST = (req: NextRequest) => handle(async () => {
     if (Object.keys(cells).length) rows.push({ fila, cells });
   });
 
-  const { rows: existing } = await pool.query("select id, sku, model, active, category, subcategory from products");
+  const { rows: existing } = await pool.query("select id, sku, model, active, category, subcategory, attrs from products");
   const bySku = new Map<string, Existing[]>(), byModel = new Map<string, Existing[]>();
   for (const e of existing) {
     if (e.sku) bySku.set(e.sku, [...(bySku.get(e.sku) ?? []), e]);
     if (e.model) byModel.set(e.model, [...(byModel.get(e.model) ?? []), e]);
   }
-  const { ops, report } = planImport(rows, (k, v) => (k === "sku" ? bySku : byModel).get(v) ?? [], TAXONOMY_SLUGS);
+  const { ops, report } = planImport(rows, (k, v) => (k === "sku" ? bySku : byModel).get(v) ?? [], TAXONOMY_SLUGS,
+    (cat, sub) => findSubcategory(cat, sub)?.filters ?? []);
   if (!apply) return NextResponse.json({ ...report, aplicado: false } satisfies ImportReport);
 
+  if (report.eliminar) {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+  }
+
   // Una transacción; cada fila en su savepoint para que una falla de BD no tumbe a las demás.
-  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, errores: [...report.errores], aplicado: true };
+  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, eliminar: 0, errores: [...report.errores], aplicado: true };
   const db = await pool.connect();
   try {
     await db.query("begin");
@@ -53,6 +63,7 @@ export const POST = (req: NextRequest) => handle(async () => {
       await db.query("savepoint fila");
       try {
         if (op.action === "crear") await createProduct(op.input, db);
+        else if (op.action === "eliminar") await deleteProduct(op.id!, db);
         else await updateProduct(op.id!, op.input, db);
         await db.query("release savepoint fila");
         out[op.action]++;

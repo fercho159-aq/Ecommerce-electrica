@@ -79,6 +79,12 @@ export async function currentSession(value: string | undefined): Promise<Session
   return rows[0] ? { role: rows[0].role, uid: s.uid } : null;
 }
 
+/** Para rutas fuera del middleware (upload, importar): null si hay sesión, si no la respuesta 401. */
+export async function denyUnlessSession(): Promise<Response | null> {
+  const { cookies } = await import("next/headers");
+  return (await currentSession((await cookies()).get(SESSION_COOKIE)?.value)) ? null : Response.json({ error: "No autorizado" }, { status: 401 });
+}
+
 /** Segunda barrera (además del middleware) en rutas solo-admin: null si pasa, si no la respuesta 401/403. */
 export async function denyUnlessAdmin(): Promise<Response | null> {
   const { cookies } = await import("next/headers");

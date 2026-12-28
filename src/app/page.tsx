@@ -1,16 +1,12 @@
 import Link from "next/link";
-import { Zap, Lightbulb, Shield, Wrench, ArrowRight, Truck, Award, ChevronRight, PipetteIcon, ToggleLeft, TrendingDown, Cylinder } from "lucide-react";
+import { Lightbulb, ArrowRight, Truck, Award, ChevronRight, TrendingDown, Cylinder } from "lucide-react";
 import { getFeaturedProducts, getCategories } from "@/lib/catalog";
 import { getBanners } from "@/lib/banners";
 import { HOME_BRANDS } from "@/data/brands";
 import FeaturedCarousel from "@/components/FeaturedCarousel";
+import CategoryIcon from "@/components/CategoryIcon";
 import HeroCarousel from "@/components/HeroCarousel";
 import Calculators from "@/components/Calculators";
-
-const categoryIcons: Record<string, React.ElementType> = {
-  cable: Zap, lightbulb: Lightbulb, pipe: PipetteIcon,
-  switch: ToggleLeft, shield: Shield, wrench: Wrench,
-};
 
 const moreCalculators = [
   { icon: TrendingDown, title: "Caída de tensión" },
@@ -124,22 +120,19 @@ export default async function HomePage() {
           </Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {categories.map((cat) => {
-            const Icon = categoryIcons[cat.icon] || Zap;
-            return (
+          {categories.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/productos?cat=${cat.slug}`}
                 className="group p-4 bg-white rounded-2xl border border-gray-100 hover:border-brand/20 hover:shadow-md transition-all text-center"
               >
                 <div className="w-12 h-12 bg-brand/10 rounded-xl flex items-center justify-center mx-auto mb-3 group-hover:bg-brand group-hover:text-white transition-colors">
-                  <Icon className="w-6 h-6 text-brand group-hover:text-white transition-colors" />
+                  <CategoryIcon icon={cat.icon} className="w-7 h-7 text-brand group-hover:text-white transition-colors" />
                 </div>
                 <h3 className="text-sm font-semibold text-dark">{cat.name}</h3>
                 <p className="text-xs text-gray-400 mt-1">{cat.productCount} productos</p>
               </Link>
-            );
-          })}
+          ))}
         </div>
       </section>
 

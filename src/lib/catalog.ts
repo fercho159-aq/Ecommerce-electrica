@@ -1,7 +1,7 @@
 // Catálogo en Postgres (tabla products en el VPS). Solo servidor.
 import { Pool } from "pg";
 import { baseCategories, type Category, type Product } from "@/data/products";
-import type { TaxFilter } from "@/data/taxonomy";
+import { TAXONOMY, filterParam, type TaxCategory, type TaxFilter } from "@/data/taxonomy";
 
 const g = globalThis as unknown as { pgPool?: Pool };
 const pool = g.pgPool ?? (g.pgPool = new Pool({ connectionString: process.env.DATABASE_URL }));
@@ -100,22 +100,104 @@ export function searchProducts(q: string, limit?: number) {
 }
 
 /** Marcas que coinciden con la consulta (sin acentos ni mayúsculas): prefijo de la marca o de alguna palabra. */
-export function matchBrands(rows: { brand: string; count: number }[], q: string) {
+export function matchBrands(rows: BrandHit[], q: string) {
   const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
   const nq = norm(q);
   if (nq.length < 2) return [];
   const hits = rows.flatMap((r) => {
     const nb = norm(r.brand);
     const first = nb.startsWith(nq);
-    return first || (" " + nb).includes(" " + nq) ? [{ ...r, first }] : [];
+    return first || (" " + nb).includes(" " + nq) ? [{ row: r, first }] : [];
   });
-  hits.sort((a, b) => Number(b.first) - Number(a.first) || b.count - a.count);
-  return hits.slice(0, 3).map(({ brand, count }) => ({ brand, count }));
+  hits.sort((a, b) => Number(b.first) - Number(a.first) || b.row.count - a.row.count);
+  return hits.slice(0, 3).map((h) => h.row);
 }
 
 export async function searchBrands(q: string) {
-  const { rows } = await pool.query("select brand, count(*)::int as count from products where active and brand <> '' group by brand");
-  return matchBrands(rows, q);
+  // Las submarcas (attrs.submarca) se sugieren aparte, con su marca principal en `parent`.
+  const { rows } = await pool.query(
+    `select brand, null as parent, count(*)::int as count from products where active and brand <> '' group by brand
+     union all
+     select attrs->>'submarca', brand, count(*)::int from products where active and attrs->>'submarca' <> '' group by 1, 2`,
+  );
+  return matchBrands(rows.map(({ parent, ...r }) => (parent ? { ...r, parent } : r) as BrandHit), q);
+}
+
+// ---- Sugerencias de categorías y filtros ----
+export interface BrandHit { brand: string; count: number; parent?: string }
+export interface CategoryHit { name: string; parent: string; count: number; href: string }
+export interface FilterHit { label: string; sub: string; count: number; href: string }
+/** Conteo de activos por subcategoría (key "") y por cada valor de attrs. */
+export interface AttrCount { category: string; subcategory: string; key: string; value: string; count: number }
+
+/** Palabras de un texto sin acentos ni mayúsculas; "12 watts" → "12w". */
+export function searchWords(s: string): string[] {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/(\d) ?(?:(w)(?:atts?)?|(v)(?:olts?)?|(a)(?:mp(?:ere?s?|erios?|s)?)?)\b/g, "$1$2$3$4")
+    .split(/[^a-z0-9./-]+|(?<=[a-z])[/-]|[/-](?=[a-z])/)
+    .filter((w) => w && !["de", "del", "para", "con", "y"].includes(w));
+}
+
+/** Prefijo de alguna palabra, tolerando plural; un número no casa a medias ("12" no es "120W"). */
+export function wordHit(tokens: string[], word: string): boolean {
+  const num = /^\d/.test(word);
+  const w = num || word.length < 4 ? word : word.replace(/(es|s)$/, "");
+  return tokens.some((t) => t === w || (t.startsWith(w) && !(num && /[\d./-]/.test(t[w.length]))));
+}
+
+export function matchCategories(rows: AttrCount[], q: string, taxonomy: TaxCategory[]): CategoryHit[] {
+  const words = searchWords(q);
+  if (q.trim().length < 2 || !words.length) return [];
+  const count = (cat: string, sub?: string) =>
+    rows.reduce((n, r) => (!r.key && r.category === cat && (!sub || r.subcategory === sub) ? n + r.count : n), 0);
+  return taxonomy
+    .flatMap((c) => [
+      { name: c.name, parent: "", count: count(c.slug), href: `/productos?cat=${c.slug}` },
+      ...c.subcategories.map((s) => ({ name: s.name, parent: c.name, count: count(c.slug, s.slug), href: `/productos?cat=${c.slug}&sub=${s.slug}` })),
+    ])
+    .filter((x) => x.count > 0 && words.every((w) => wordHit(searchWords(x.name), w)))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3);
+}
+
+/** Valores de filtro: cada palabra está en valor, etiqueta, subcategoría o categoría, y al menos una en el valor. */
+export function matchFilters(rows: AttrCount[], q: string, taxonomy: TaxCategory[]): FilterHit[] {
+  const words = searchWords(q);
+  if (q.trim().length < 2 || !words.length) return [];
+  return rows
+    .flatMap((r) => {
+      const c = taxonomy.find((x) => x.slug === r.category);
+      const s = c?.subcategories.find((x) => x.slug === r.subcategory);
+      const flt = s?.filters.find((x) => x.attr === r.key && x.attr !== "brand");
+      if (!c || !s || !flt || !r.value) return [];
+      const value = searchWords(r.value);
+      const all = [...value, ...searchWords(`${flt.label} ${s.name} ${c.name}`)];
+      if (!words.some((w) => wordHit(value, w)) || !words.every((w) => wordHit(all, w))) return [];
+      const sp = new URLSearchParams({ cat: c.slug, sub: s.slug, [filterParam(flt.attr)]: r.value });
+      return [{ label: `${flt.label}: ${r.value}`, sub: s.name, count: r.count, href: `/productos?${sp}` }];
+    })
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4);
+}
+
+// Una sola consulta agrupada, en memoria del proceso 10 min: no se repite en cada tecla.
+let attrCache: { at: number; rows: Promise<AttrCount[]> } | undefined;
+function attrCounts() {
+  if (!attrCache || Date.now() - attrCache.at > 10 * 60_000) {
+    const rows = pool.query(
+      `select category, subcategory, '' as key, '' as value, count(*)::int as count from products where active group by 1, 2
+       union all
+       select category, subcategory, a.key, a.value, count(*)::int from products, jsonb_each_text(attrs) a where active group by 1, 2, 3, 4`,
+    ).then((r) => r.rows as AttrCount[]);
+    attrCache = { at: Date.now(), rows };
+    rows.catch(() => { attrCache = undefined; });
+  }
+  return attrCache.rows;
+}
+
+export async function searchFacets(q: string) {
+  const rows = await attrCounts();
+  return { categories: matchCategories(rows, q, TAXONOMY), filters: matchFilters(rows, q, TAXONOMY) };
 }
 
 export async function getCategories(): Promise<Category[]> {

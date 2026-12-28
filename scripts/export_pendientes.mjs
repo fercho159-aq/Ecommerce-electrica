@@ -8,7 +8,7 @@ const out = process.argv[2];
 if (!out || !process.env.DATABASE_URL) { console.error("uso: DATABASE_URL=... node scripts/export_pendientes.mjs salida.xlsx"); process.exit(1); }
 
 const SITE = "https://tienda-electrica.appsoluciones.duckdns.org/producto/";
-const SCHNEIDER = ["Square D", "Telemecanique"];
+const SCHNEIDER = ["Schneider"];
 const OTRAS = ["Tecnolite", "Simon", "Leviton", "Lummi Mustri", "Royer", "Anclo", "Electromagg", "Crouse Hinds", "Jach Iluminación", "Poliflex", "Tishman", "3M", "Amanco", "Fijación varios"];
 const ESTADO = { linea: "En línea", pedido: "Bajo pedido", descontinuado: "Descontinuado" };
 

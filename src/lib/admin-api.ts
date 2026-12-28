@@ -49,7 +49,7 @@ export interface ProductInput {
   variantLabel?: string | null;
 }
 // POST → 201 Product | 400 | 409 (sku repetido). PUT /[id] → 200 Product | 400 | 404 | 409.
-// GET /[id] → 200 Product | 404. No hay DELETE: desactivar = PUT {active:false}.
+// GET /[id] → 200 Product | 404. DELETE /[id] → 200 {ok} | 401/403 | 404 (solo admin; guarda copia en productos_borrados). Para ocultar: PUT {active:false}.
 
 // POST /api/admin/upload (multipart: file, kind=image|pdf) → 201 UploadResponse | 400 | 413
 export interface UploadResponse { url: string }
@@ -60,6 +60,7 @@ export interface ImportReport {
   crear: number;
   actualizar: number;
   desactivar: number;
+  eliminar: number;
   errores: ImportError[];
   aplicado: boolean;
 }

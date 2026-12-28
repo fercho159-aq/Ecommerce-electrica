@@ -9,6 +9,7 @@ import { TAXONOMY, MAX_LIMIT, PAGE_SIZE, filterParam, type TaxFilter } from "@/d
 import type { FacetOption } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
 import SearchSuggest from "@/components/SearchSuggest";
+import CategoryIcon from "@/components/CategoryIcon";
 
 export interface CatalogState {
   cat: string; sub: string; q: string; sort: string; limit: number;
@@ -86,6 +87,13 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
     if (v.trim() !== state.q) searchTimer.current = setTimeout(() => search(v.trim()), 350);
   };
 
+  // Sugerencia elegida (marca, categoría o filtro): la búsqueda en espera no debe pisar el destino.
+  const goSuggestion = (href: string) => {
+    clearTimeout(searchTimer.current);
+    setQuery("");
+    startTransition(() => router.push(href));
+  };
+
   const toggle = (attr: string, value: string) => {
     const cur = state.sel[attr] ?? [];
     nav({ sel: { ...state.sel, [attr]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } });
@@ -100,13 +108,13 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const selected = Object.entries(state.sel).flatMap(([attr, vs]) => vs.map((v) => ({ attr, v })));
 
   const pill = (active: boolean) =>
-    `lg:block break-words rounded-full lg:rounded-lg lg:w-full text-left px-3.5 lg:px-3 py-2 text-sm transition-colors ${
+    `flex items-center gap-2 break-words rounded-full lg:rounded-lg lg:w-full text-left px-3.5 lg:px-3 py-2 text-sm transition-colors ${
       active ? "bg-brand text-white font-medium" : "bg-gray-100 lg:bg-transparent text-gray-600 hover:bg-gray-100"
     }`;
   // Móvil: chips que envuelven (sin recortes), con "Ver todas" pasado el límite; escritorio: lista.
   const rowScroll = "flex flex-wrap gap-2 lg:block lg:space-y-1";
   const CHIP_LIMIT = 6;
-  const chipCls = (key: string, i: number, active: boolean) => (moreChips[key] || active || i < CHIP_LIMIT ? "" : "hidden lg:block");
+  const chipCls = (key: string, i: number, active: boolean) => (moreChips[key] || active || i < CHIP_LIMIT ? "" : "hidden lg:flex");
   const moreBtn = (key: string, n: number) => n > CHIP_LIMIT && (
     <button type="button" onClick={() => setMoreChips((m) => ({ ...m, [key]: !m[key] }))} aria-expanded={!!moreChips[key]}
       className="lg:hidden px-3.5 py-2 text-sm font-medium text-brand">
@@ -135,19 +143,22 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Sidebar filters */}
         <aside className="lg:w-60 shrink-0">
-          <div className="lg:sticky lg:top-20 space-y-3 lg:space-y-6 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
+          <div className="lg:sticky lg:top-20 lg:z-20 lg:flex lg:flex-col space-y-3 lg:space-y-6 lg:max-h-[calc(100vh-6rem)]">
             {/* Search */}
+            {/* Fuera del área con scroll, para que las sugerencias no se recorten */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 z-10 pointer-events-none" />
               <SearchSuggest
                 value={query}
                 onChange={onType}
                 onSubmit={search}
-                onBrand={(b) => { setQuery(""); nav({ cat: "", sub: "", q: "", sel: { brand: [b] } }); }}
+                onNavigate={goSuggestion}
                 className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               />
             </div>
 
+            {/* px/py + margen negativo: deja aire para que no se corten casillas ni anillos de foco */}
+            <div className="space-y-3 lg:space-y-6 lg:min-h-0 lg:overflow-y-auto lg:-mx-1.5 lg:px-1.5 lg:py-1">
             {/* Filtros aplicados: siempre visibles, también en móvil con el panel cerrado */}
             <div className={activeCount > 0 ? "" : "hidden lg:block"}>
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -182,7 +193,8 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
                 <Link href={catHref("")} scroll={false} className={pill(!state.cat)}>Todas ({allCount})</Link>
                 {categories.map((cat, i) => (
                   <Link key={cat.id} href={catHref(cat.slug)} scroll={false} className={`${pill(state.cat === cat.slug)} ${chipCls("cat", i, state.cat === cat.slug)}`}>
-                    {cat.name} ({cat.productCount})
+                    <CategoryIcon icon={TAXONOMY.find((c) => c.slug === cat.slug)?.icon ?? ""} className="w-4 h-4 shrink-0" />
+                    <span className="min-w-0">{cat.name} ({cat.productCount})</span>
                   </Link>
                 ))}
                 {moreBtn("cat", categories.length)}
@@ -229,6 +241,7 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
               <button type="button" onClick={goResults} className="flex-1 px-4 py-2.5 text-sm font-semibold bg-brand text-white rounded-xl shadow">
                 {pending ? "Cargando..." : `Ver ${total} productos`}
               </button>
+            </div>
             </div>
             </div>
           </div>
@@ -305,14 +318,14 @@ function FilterGroup({ filter, options, selected, onToggle }: {
   return (
     <div>
       {filter.kind === "check" ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 max-h-64 overflow-y-auto overscroll-contain lg:block lg:px-0 lg:space-y-1.5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 -mx-1 px-1 py-1 max-h-64 overflow-y-auto overscroll-contain lg:block lg:space-y-1.5">
           {options.map(({ value, count }) => (
             <label key={value} className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer hover:text-brand">
               <input
                 type="checkbox"
                 checked={selected.includes(value)}
                 onChange={() => onToggle(value)}
-                className="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand"
+                className="w-4 h-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand"
               />
               <span className="min-w-0 break-words">{value}</span>
               <span className="text-xs text-gray-400 shrink-0">({count})</span>

@@ -1,5 +1,6 @@
 import { getCatalogPage, getCategories } from "@/lib/catalog";
 import { BRAND_FILTER, MAX_LIMIT, PAGE_SIZE, TAXONOMY, filterParam } from "@/data/taxonomy";
+import { canonicalBrand } from "@/data/brands";
 import ProductosClient, { type CatalogState } from "./ProductosClient";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,11 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
   const state: CatalogState = {
     cat: cat?.slug ?? "", sub: sub?.slug ?? "", q: one("q").trim(), sort: one("orden"),
     limit: Math.min(Math.max(Number(one("n")) || PAGE_SIZE, PAGE_SIZE), MAX_LIMIT),
-    sel: Object.fromEntries(filters.map((f) => [f.attr, all(filterParam(f.attr))])),
+    // Enlaces viejos (?marca=Square D / Telemecanique) caen en la marca principal.
+    sel: Object.fromEntries(filters.map((f) => {
+      const values = all(filterParam(f.attr));
+      return [f.attr, f.attr === "brand" ? [...new Set(values.map((v) => canonicalBrand(v).brand))] : values];
+    })),
   };
 
   const [page, categories] = await Promise.all([getCatalogPage(state, filters), getCategories()]);
