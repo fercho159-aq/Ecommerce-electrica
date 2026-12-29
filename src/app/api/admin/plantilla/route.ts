@@ -9,7 +9,7 @@ import { COLUMNS, formatDatasheets, formatSpecs, type Column } from "@/lib/excel
 const INSTRUCCIONES = [
   "Cómo usar esta plantilla",
   "",
-  "1. Llena la hoja \"Productos\": una fila por producto. No cambies los encabezados de la fila 1. Solo esa hoja se importa.",
+  "1. Llena la hoja \"Productos\": una fila por producto. No cambies los encabezados de la fila 1. Si el archivo trae varias hojas, al importar puedes elegir cuál.",
   "2. Llave: si la fila trae sku se busca por sku; si no trae sku, se busca por modelo.",
   "3. Si el producto ya existe, solo se actualiza lo que llenes; las celdas vacías no se tocan. Si no existe, se crea.",
   "4. Obligatorios para crear: sku o modelo, nombre y categoria. Recomendados: subcategoria, marca, descripcion_corta, imagenes y filtros.",
@@ -28,7 +28,7 @@ const CAMPOS = [
   ["marca", "Marca del producto. Square D y Telemecanique se guardan como Schneider y siguen apareciendo al buscarlas.", "Tarjeta, ficha, filtro de marca y buscador.", "Recomendado"],
   ["categoria", "Slug de la categoría (ver Guía por categoría).", "Menú y listado de la tienda.", "Sí, para crear"],
   ["subcategoria", "Slug de la subcategoría (ver Guía por categoría).", "Menú y listado; define qué filtros aplican.", "Recomendado"],
-  ["estado", "linea (de línea), pedido (sobre pedido) o descontinuado (con existencia).", "Etiqueta de color del producto.", "No"],
+  ["estado", "linea (o En línea), pedido (o Sobre pedido) o descontinuado (con existencia).", "Etiqueta de color del producto.", "No"],
   ["activo", "si / no. Con no, el producto solo se oculta de la tienda (no se borra).", "Define si aparece en la tienda.", "No"],
   ["destacado", "si / no.", "Los destacados salen primero en la portada.", "No"],
   ["orden", "Número entero; mayor aparece primero.", "Orden de los listados.", "No"],

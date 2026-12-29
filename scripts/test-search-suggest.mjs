@@ -22,7 +22,7 @@ const cats = (q) => matchCategories(rows, q, TAXONOMY).map((c) => c.name);
 const filters = (q) => matchFilters(rows, q, TAXONOMY).map((f) => f.label);
 
 assert.deepEqual(searchWords("12 Watts de Plafón/sobreponer 1/2\""), ["12w", "plafon", "sobreponer", "1/2"]);
-assert.deepEqual(cats("cables"), ["Cables y conductores", "Cable THW/THHW", "Cable dúplex (POT)"]);
+assert.deepEqual(cats("cables"), ["Cables y accesorios", "Cable THW/THHW", "Cable dúplex (POT)"]);
 assert.deepEqual(cats("apagador"), ["Apagadores, contactos y accesorios", "Apagadores, placas y contactos"]);
 assert.deepEqual(cats("interior"), []); // sin productos activos
 assert.deepEqual(cats("e"), []);

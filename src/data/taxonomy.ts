@@ -118,7 +118,7 @@ export const TAXONOMY: TaxCategory[] = [
     ],
   },
   {
-    slug: "cables-conductores", name: "Cables y conductores", icon: "cable",
+    slug: "cables-conductores", name: "Cables y accesorios", icon: "cable",
     description: "Cable eléctrico y sus accesorios de terminación y conexión",
     subcategories: [
       { slug: "cable-thw-thhw", name: "Cable THW/THHW", description: "El de mayor rotación; uso residencial y comercial", filters: [...CABLE, f("Aislamiento", "aislamiento", "check", ["THW", "THHW-LS", "THW-LS"])] },

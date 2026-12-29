@@ -173,7 +173,7 @@ function CableCalculator() {
           : "Hola, necesito ayuda para calcular el cable de un circuito."
       }
       shopHref="/productos?cat=cables-conductores"
-      shopLabel="Ver cables y conductores"
+      shopLabel="Ver cables y accesorios"
       inputs={
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -232,7 +232,7 @@ function VoltageDropCalculator() {
     <Layout
       quoteText={`Hola, quiero cotizar ${meters} m de cable calibre ${awg} AWG.`}
       shopHref="/productos?cat=cables-conductores"
-      shopLabel="Ver cables y conductores"
+      shopLabel="Ver cables y accesorios"
       inputs={
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

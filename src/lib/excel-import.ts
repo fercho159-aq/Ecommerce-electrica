@@ -1,6 +1,6 @@
 // Validación de productos y lógica pura del Excel masivo (sin BD ni exceljs).
 // scripts/test-import.mjs lo carga con stripTypeScriptTypes: el único import de valor permitido es brands (sin imports).
-import type { ImportChange, ImportDetail, ImportError, ImportReport, ProductInput } from "@/lib/admin-api";
+import type { ImportChange, ImportDetail, ImportError, ImportReport, ImportSheets, ProductInput } from "@/lib/admin-api";
 import { canonicalBrand } from "@/data/brands";
 
 /** categoría → subcategorías válidas. */
@@ -92,6 +92,12 @@ export const COLUMNS = [
 export type Column = (typeof COLUMNS)[number];
 export type Cells = Partial<Record<Column, string>>;
 
+/** "#N/A", "#REF!"… si la celda (o el resultado de su fórmula) es un error de Excel. */
+export function cellError(value: unknown): string | undefined {
+  const v = value as { error?: string; result?: { error?: string } } | null;
+  return v?.error ?? v?.result?.error;
+}
+
 export const parseList = (s: string) => s.split("|").map((x) => x.trim()).filter(Boolean);
 
 /** "Clave: valor; Clave: valor" → {Clave: "valor"}. Lanza si un tramo no tiene ":". */
@@ -149,6 +155,8 @@ export function applySubbrand(data: ProductInput, attrs: Record<string, string> 
   return submarca ? { ...data, brand, attrs: { ...attrs, submarca } } : { ...data, brand };
 }
 
+const ESTADOS: Record<string, string> = { "en linea": "linea", "de linea": "linea", "sobre pedido": "pedido" };
+
 /** Celdas no vacías → ProductInput sin validar taxonomía todavía. */
 export function cellsToInput(c: Cells): ProductInput {
   const p: ProductInput = {};
@@ -160,7 +168,7 @@ export function cellsToInput(c: Cells): ProductInput {
   if (c.marca) p.brand = c.marca;
   if (c.categoria) p.category = c.categoria;
   if (c.subcategoria) p.subcategory = c.subcategoria;
-  if (c.estado) p.status = c.estado.trim().toLowerCase() as ProductInput["status"];
+  if (c.estado) p.status = (ESTADOS[norm(c.estado)] ?? norm(c.estado)) as ProductInput["status"];
   if (c.activo) p.active = parseBool(c.activo);
   if (c.destacado) p.featured = parseBool(c.destacado);
   if (c.orden) {
@@ -275,7 +283,7 @@ export function planImport(
   find: (key: "sku" | "model", value: string) => Existing[],
   taxonomy: Taxonomy,
   filtersOf: FiltersOf = () => [],
-): { ops: ImportOp[]; report: Omit<ImportReport, "aplicado" | "detalle" | "omitidos"> } {
+): { ops: ImportOp[]; report: Omit<ImportReport, "aplicado" | "detalle" | "omitidos" | "ignoradas" | keyof ImportSheets> } {
   const ops: ImportOp[] = [];
   const errores: ImportError[] = [];
   const seen = new Map<string, number>();

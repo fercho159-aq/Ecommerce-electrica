@@ -9,6 +9,8 @@ export interface ApiError {
   /** Campo inválido, cuando aplica (nombre camelCase de ProductInput / CatalogInput). */
   field?: string;
 }
+/** Hojas del Excel recibido; también viene en el error si la hoja leída no sirve, para poder elegir otra. */
+export interface ImportSheets { hoja: string; hojas: string[] }
 
 // POST /api/admin/login → 200 {ok:true} + cookies | 401 | 429
 export interface LoginRequest { email: string; password: string }
@@ -59,7 +61,7 @@ export interface ProductInput {
 // POST /api/admin/upload (multipart: file, kind=image|pdf) → 201 UploadResponse | 400 | 413
 export interface UploadResponse { url: string }
 
-// POST /api/admin/importar (multipart: file; ?apply=1 aplica) → 200 ImportReport | 400
+// POST /api/admin/importar (multipart: file, hoja opcional; ?apply=1 aplica) → 200 ImportReport | 400 (con ImportSheets si se pudo abrir)
 export interface ImportError { fila: number; mensaje: string }
 export interface ImportChange { campo: string; antes: string; despues: string } // campo = columna del Excel
 export interface ImportDetail {
@@ -70,7 +72,8 @@ export interface ImportDetail {
   nombre: string;
   cambios: ImportChange[]; // solo en actualizar / desactivar
 }
-export interface ImportReport {
+export interface ImportReport extends ImportSheets {
+  ignoradas: string[];      // encabezados que no son de la plantilla: no se importan
   crear: number;
   actualizar: number;
   desactivar: number;

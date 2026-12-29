@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Shield, MessageCircle, Minus, Plus, ClipboardList, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, Shield, MessageCircle, Minus, Plus, ClipboardList, FileText } from "lucide-react";
 import { getQuoteUrl, productCode, type Product, type Category } from "@/data/products";
 import { brandLogo } from "@/data/brands";
 import { useCart } from "@/store/cart";
@@ -77,7 +77,7 @@ export default function ProductoClient({ product, category, variants, related }:
             const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
             if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
           }}
-          className="bg-gray-50 rounded-2xl aspect-square flex items-center justify-center relative overflow-hidden touch-pan-y touch-pinch-zoom">
+          className="group bg-gray-50 rounded-2xl aspect-square flex items-center justify-center relative overflow-hidden touch-pan-y touch-pinch-zoom">
           <ProductImage
             key={product.id + imgIdx}
             src={product.images[imgIdx]}
@@ -90,6 +90,13 @@ export default function ProductoClient({ product, category, variants, related }:
               NUEVO
             </span>
           )}
+          {/* Solo con mouse; en pantallas táctiles se desliza. */}
+          {photos > 1 && ([[-1, "Foto anterior", "left-3", ChevronLeft], [1, "Foto siguiente", "right-3", ChevronRight]] as const).map(([d, label, side, Icon]) => (
+            <button key={d} type="button" onClick={() => step(d)} aria-label={label}
+              className={`hidden [@media(hover:hover)]:flex absolute ${side} top-1/2 -translate-y-1/2 w-11 h-11 items-center justify-center rounded-full bg-white text-navy shadow-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-gray-100 transition-opacity`}>
+              <Icon className="w-6 h-6" />
+            </button>
+          ))}
         </div>
         {product.images.length > 1 && (
           <div className="flex gap-2 mt-3 overflow-x-auto">

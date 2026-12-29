@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Images } from "lucide-react";
-import type { ApiError, ImportReport, ProductListResponse } from "@/lib/admin-api";
+import type { ApiError, ImportReport, ImportSheets, ProductListResponse } from "@/lib/admin-api";
 import { uploadFile } from "@/components/admin/upload";
 import { appendDatasheets, duplicatePosition, parseImageName, replaceByPosition } from "@/lib/excel-import";
 
@@ -13,28 +13,38 @@ export default function AdminImportPage() {
   const ref = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [sheets, setSheets] = useState<ImportSheets | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // f explícito: al elegir archivo, el estado `file` todavía es el anterior.
-  const send = async (apply: boolean, f = file) => {
+  // f y hoja explícitos: al elegirlos, el estado todavía es el anterior.
+  const send = async (apply: boolean, f: File | null, hoja?: string) => {
     if (!f) return;
     if (apply && report?.eliminar && !window.confirm(`Se borrarán para siempre ${report.eliminar} producto(s). ¿Aplicar?`)) return;
     setBusy(true);
     setError("");
     const fd = new FormData();
     fd.append("file", f);
+    if (hoja !== undefined) fd.append("hoja", hoja);
     const res = await fetch(`/api/admin/importar${apply ? "?apply=1" : ""}`, { method: "POST", body: fd }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
+    if (data?.hojas) setSheets({ hoja: data.hoja, hojas: data.hojas });
     if (res?.ok) setReport(data);
     else setError((data as ApiError | null)?.error ?? "Sin conexión. Intenta de nuevo.");
   };
 
   const pick = (f?: File) => {
-    setFile(f ?? null);
+    if (!f) return;
+    setFile(f);
     setReport(null);
-    if (f) send(false, f);
+    setSheets(null);
+    send(false, f);
+  };
+  const pickSheet = (hoja: string) => {
+    setSheets((s) => s && { ...s, hoja });
+    setReport(null);
+    send(false, file, hoja);
   };
 
   return (
@@ -48,7 +58,7 @@ export default function AdminImportPage() {
           <li>Con <b>activo = no</b> el producto se desactiva (no se borra).</li>
           <li>Con <b>eliminar = si</b> se borra para siempre (solo administradores).</li>
           <li>La columna <b>filtros</b> alimenta los filtros de la tienda; <b>specs</b>, la tabla de especificaciones.</li>
-          <li>El Excel trae las hojas de instrucciones, guía por categoría y ejemplos; solo se importa la hoja &quot;Productos&quot;.</li>
+          <li>El Excel trae las hojas de instrucciones, guía por categoría y ejemplos; se importa la hoja &quot;Productos&quot;. Si tu archivo trae varias hojas, elige cuál importar.</li>
           <li>Primero verás una vista previa; nada se guarda hasta pulsar &quot;Aplicar&quot;.</li>
         </ul>
         <div className="flex flex-wrap gap-2 pt-1">
@@ -59,9 +69,17 @@ export default function AdminImportPage() {
 
       <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
         <input ref={ref} type="file" accept=".xlsx" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-        <button onClick={() => ref.current?.click()} className={dl}>
+        <button disabled={busy} onClick={() => ref.current?.click()} className={`${dl} disabled:opacity-50`}>
           <FileSpreadsheet className="w-4 h-4" /> {file ? file.name : "Elegir archivo .xlsx"}
         </button>
+        {sheets && sheets.hojas.length > 1 && (
+          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            Hoja a importar
+            <select value={sheets.hoja} disabled={busy} onChange={(e) => pickSheet(e.target.value)} className="px-3 py-2 border border-gray-200 bg-white rounded-xl text-sm text-navy max-w-full">
+              {sheets.hojas.map((h) => <option key={h}>{h}</option>)}
+            </select>
+          </label>
+        )}
         {busy && <p className="text-sm text-gray-500">Procesando...</p>}
         {error && <p className="text-sm text-brand">{error}</p>}
 
@@ -76,6 +94,9 @@ export default function AdminImportPage() {
                 </div>
               ))}
             </div>
+            {report.ignoradas.length > 0 && (
+              <p className="text-xs text-gray-600 bg-gray-50 rounded-xl px-3 py-2 break-words"><b>Columnas que no se importan</b> (no son de la plantilla): {report.ignoradas.join(", ")}</p>
+            )}
             {report.errores.length > 0 && (
               <div className="border border-red-100 rounded-xl overflow-hidden">
                 <div className="bg-red-50 text-brand text-xs font-medium px-3 py-2">{report.errores.length} fila(s) con errores (se omiten)</div>
@@ -112,7 +133,7 @@ export default function AdminImportPage() {
               </div>
             )}
             {!report.aplicado && (
-              <button disabled={busy || report.crear + report.actualizar + report.desactivar + report.eliminar === 0} onClick={() => send(true)} className="px-5 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark disabled:opacity-50">
+              <button disabled={busy || report.crear + report.actualizar + report.desactivar + report.eliminar === 0} onClick={() => send(true, file, report.hoja)} className="px-5 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark disabled:opacity-50">
                 Aplicar
               </button>
             )}

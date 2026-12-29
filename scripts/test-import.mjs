@@ -113,6 +113,10 @@ assert.deepEqual([r.ops[0].input.brand, r.ops[0].input.attrs], ["Schneider", { s
 const many = m.previewDetail([...plan3({ sku: "A", nombre: "Z" }).ops, ...plan3({ sku: "A", eliminar: "si" }).ops], 1);
 assert.deepEqual([many.detalle[0].accion, many.omitidos], ["eliminar", 1]);
 
+// Excel de trabajo: estado como se ve en la tienda y celdas con error de fórmula
+assert.deepEqual(["En línea", "LINEA", "Sobre pedido", "Descontinuado"].map((estado) => m.cellsToInput({ estado }).status), ["linea", "linea", "pedido", "descontinuado"]);
+assert.deepEqual([{ formula: "A1", result: { error: "#N/A" } }, { error: "#REF!" }, { formula: "A1", result: "x" }, "x", null].map(m.cellError), ["#N/A", "#REF!", undefined, undefined, undefined]);
+
 // reemplazo por posición
 const photos = (current, ...ordenes) => m.replaceByPosition(current, ordenes.map((n) => ({ orden: n, url: `/n${n}` })), (_, u) => u, (l, u) => [...l, u]);
 assert.deepEqual(photos(["/1", "/2", "/3"], 2), ["/1", "/n2", "/3"]);
