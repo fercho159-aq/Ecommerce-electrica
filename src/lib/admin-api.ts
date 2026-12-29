@@ -79,7 +79,8 @@ export interface ImportReport extends ImportSheets {
   desactivar: number;
   eliminar: number;
   sinCambios: number;       // filas iguales a lo guardado: no se escriben
-  errores: ImportError[];
+  errores: ImportError[];   // filas que se omiten
+  avisos: ImportError[];    // filas que sí se importan, sin el filtro que no aplica
   aplicado: boolean;
   detalle?: ImportDetail[]; // solo vista previa: máx. 500, primero eliminar y desactivar
   omitidos?: number;        // artículos que no caben en detalle

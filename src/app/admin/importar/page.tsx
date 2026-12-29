@@ -109,6 +109,14 @@ export default function AdminImportPage() {
                 </table>
               </div>
             )}
+            {report.avisos.length > 0 && (
+              <div className="border border-gray-200 rounded-xl overflow-hidden">
+                <div className="bg-gray-50 text-navy text-xs font-medium px-3 py-2">{report.avisos.length} aviso(s): lo demás de la fila sí se importa</div>
+                <ul className="max-h-60 overflow-auto text-sm">
+                  {report.avisos.map((e, i) => <li key={i} className="border-t border-gray-100 px-3 py-1.5"><span className="text-gray-500">Fila {e.fila} · </span>{e.mensaje}</li>)}
+                </ul>
+              </div>
+            )}
             {!!report.detalle?.length && (
               <div className="border border-gray-200 rounded-xl overflow-hidden">
                 <div className="bg-gray-50 text-navy text-xs font-medium px-3 py-2">

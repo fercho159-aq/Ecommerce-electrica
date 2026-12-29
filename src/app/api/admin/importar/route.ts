@@ -7,6 +7,14 @@ import { denyUnlessAdmin, denyUnlessSession } from "@/lib/auth";
 import { pool, toProduct } from "@/lib/catalog";
 import { cellError, COLUMNS, planImport, previewDetail, type Cells, type Column, type Existing } from "@/lib/excel-import";
 
+const toColumn = (header: string) => COLUMNS.find((c) => c === header.trim().toLowerCase());
+/** Cuántos encabezados de la plantilla trae la hoja: así se abre la correcta en un Excel con varias. */
+const templateHeaders = (ws: ExcelJS.Worksheet) => {
+  let n = 0;
+  ws.getRow(1).eachCell((c) => { if (toColumn(c.text)) n++; });
+  return n;
+};
+
 export const POST = (req: NextRequest) => handle(async () => {
   const noSession = await denyUnlessSession();
   if (noSession) return noSession;
@@ -18,15 +26,15 @@ export const POST = (req: NextRequest) => handle(async () => {
 
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new AdminError(400, "No se pudo leer el archivo; debe ser .xlsx", "file"); }
-  const ws = typeof pedida === "string" ? wb.worksheets.find((s) => s.name === pedida) : wb.getWorksheet("Productos") ?? wb.worksheets[0];
+  const ws = typeof pedida === "string" ? wb.worksheets.find((s) => s.name === pedida) : wb.getWorksheet("Productos") ?? [...wb.worksheets].sort((a, b) => templateHeaders(b) - templateHeaders(a))[0];
   if (!ws) throw new AdminError(400, typeof pedida === "string" ? `El archivo no tiene la hoja "${pedida}"` : "El archivo no tiene hojas", "file");
   const sheets = { hoja: ws.name, hojas: wb.worksheets.map((s) => s.name) };
 
   const header = new Map<number, Column>();
   const ignoradas: string[] = [];
   ws.getRow(1).eachCell((c, i) => {
-    const h = c.text.trim();
-    if ((COLUMNS as readonly string[]).includes(h.toLowerCase())) header.set(i, h.toLowerCase() as Column);
+    const h = c.text.trim(), col = toColumn(h);
+    if (col) header.set(i, col);
     else if (h && !ignoradas.includes(h)) ignoradas.push(h);
   });
   if (![...header.values()].some((h) => h === "sku" || h === "modelo"))
@@ -63,7 +71,7 @@ export const POST = (req: NextRequest) => handle(async () => {
   }
 
   // Una transacción; cada fila en su savepoint para que una falla de BD no tumbe a las demás.
-  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, eliminar: 0, sinCambios: report.sinCambios, errores: [...report.errores], ...sheets, ignoradas, aplicado: true };
+  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, eliminar: 0, sinCambios: report.sinCambios, errores: [...report.errores], avisos: report.avisos, ...sheets, ignoradas, aplicado: true };
   const db = await pool.connect();
   try {
     await db.query("begin");

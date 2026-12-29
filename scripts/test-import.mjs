@@ -64,7 +64,9 @@ let r = plan({ sku: "A", filtros: "tipo de casquillo/BASE: gu10; temperatura: 30
 assert.deepEqual(r.ops[0].input, { variantGroup: "fam-1", variantLabel: "Blanco", attrs: { potencia: "9W", casquillo: "GU10", temperatura: "3000K Cálida", submarca: "Square D" } });
 assert.deepEqual(plan({ sku: "A", filtros: "casquillo: Raro" }).ops[0].input.attrs, { potencia: "9W", casquillo: "Raro" });
 assert.deepEqual(m.parseFilters("casquillo: gu10", filters, { casquillo: "gu10" }), { casquillo: "gu10" }); // lo guardado no se reescribe
-assert.match(plan({ sku: "A", filtros: "Voltaje: 127V" }).report.errores[0].mensaje, /Válidos: Tipo de casquillo\/base, Temperatura de color/);
+r = plan({ sku: "A", nombre: "N", filtros: "Voltaje: 127V; casquillo: gu10" }); // el filtro que no aplica se salta; lo demás entra
+assert.match(r.report.avisos[0].mensaje, /"Voltaje" no se importa.*Válidos: Tipo de casquillo\/base, Temperatura de color/);
+assert.deepEqual([r.report.errores, r.ops[0].input.name, r.ops[0].input.attrs], [[], "N", { potencia: "9W", casquillo: "GU10" }]);
 assert.match(plan({ sku: "A", filtros: "Marca: Philips" }).report.errores[0].mensaje, /columna marca/);
 assert.match(plan({ sku: "A", filtros: "sin dos puntos" }).report.errores[0].mensaje, /Filtro sin/);
 

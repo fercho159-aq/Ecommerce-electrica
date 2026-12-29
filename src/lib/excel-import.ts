@@ -188,8 +188,8 @@ export type FiltersOf = (categoria: string, subcategoria: string) => Filter[];
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-/** Celda `filtros` → attrs. La clave es la etiqueta del filtro o su attr; el valor toma la forma de la opción conocida. */
-export function parseFilters(cell: string, filters: Filter[], current: Record<string, string> = {}): Record<string, string> {
+/** Celda `filtros` → attrs; el filtro que no existe en la subcategoría se salta y se anota en `avisos`. La clave es la etiqueta del filtro o su attr; el valor toma la forma de la opción conocida. */
+export function parseFilters(cell: string, filters: Filter[], current: Record<string, string> = {}, avisos: string[] = []): Record<string, string> {
   const usable = filters.filter((f) => f.attr !== "brand");
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(parseSpecs(cell, "Filtro"))) {
@@ -197,9 +197,12 @@ export function parseFilters(cell: string, filters: Filter[], current: Record<st
     if (k === "marca" || k === "brand") throw new Error("La marca no va en filtros: usa la columna marca");
     if (k === "submarca") { out.submarca = value; continue; }
     const f = usable.find((x) => norm(x.label) === k) ?? usable.find((x) => x.attr === k);
-    if (!f) throw new Error(usable.length
-      ? `Filtro "${key}" no existe en esta subcategoría. Válidos: ${usable.map((x) => x.label).join(", ")}`
-      : `Filtro "${key}": el producto no tiene subcategoría con filtros; llena la columna subcategoria`);
+    if (!f) {
+      avisos.push(usable.length
+        ? `El filtro "${key}" no se importa: no existe en esta subcategoría. Válidos: ${usable.map((x) => x.label).join(", ")}`
+        : `El filtro "${key}" no se importa: el producto no tiene subcategoría con filtros; llena la columna subcategoria`);
+      continue;
+    }
     // Un valor igual al guardado no se toca: exportar e importar sin cambios no altera attrs.
     out[f.attr] = current[f.attr] === value ? value : f.options?.find((o) => norm(o) === norm(value)) ?? value;
   }
@@ -286,6 +289,7 @@ export function planImport(
 ): { ops: ImportOp[]; report: Omit<ImportReport, "aplicado" | "detalle" | "omitidos" | "ignoradas" | keyof ImportSheets> } {
   const ops: ImportOp[] = [];
   const errores: ImportError[] = [];
+  const avisos: ImportError[] = [];
   const seen = new Map<string, number>();
   let sinCambios = 0;
   const ficha = (p: ProductInput) => ({ sku: p.sku ?? "", modelo: p.model ?? "", nombre: p.name ?? "" });
@@ -316,8 +320,10 @@ export function planImport(
     if (cells.filtros) {
       const filters = filtersOf(v.data.category ?? current?.category ?? "", v.data.subcategory ?? current?.subcategory ?? "");
       // Mezcla: hay attrs que el Excel no muestra y no deben perderse.
-      try { v.data.attrs = { ...current?.attrs, ...parseFilters(cells.filtros, filters, current?.attrs) }; }
+      const skipped: string[] = [];
+      try { v.data.attrs = { ...current?.attrs, ...parseFilters(cells.filtros, filters, current?.attrs, skipped) }; }
       catch (e) { err((e as Error).message); continue; }
+      avisos.push(...skipped.map((mensaje) => ({ fila, mensaje })));
     }
     if (current && Object.keys(v.data).every((k) => k === (key === "sku" ? "sku" : "model"))) { err("Fila sin cambios (solo trae la llave)"); continue; }
     // Lo que quedaría guardado (misma regla de submarca que createProduct/updateProduct).
@@ -330,5 +336,5 @@ export function planImport(
     ops.push({ fila, action, id: current.id, input: changed, ficha: ficha({ ...current, ...changed }), cambios });
   }
   const count = (a: ImportOp["action"]) => ops.filter((o) => o.action === a).length;
-  return { ops, report: { crear: count("crear"), actualizar: count("actualizar"), desactivar: count("desactivar"), eliminar: count("eliminar"), sinCambios, errores } };
+  return { ops, report: { crear: count("crear"), actualizar: count("actualizar"), desactivar: count("desactivar"), eliminar: count("eliminar"), sinCambios, errores, avisos } };
 }
