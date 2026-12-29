@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import assert from "node:assert/strict";
-const src = readFileSync(new URL("../src/lib/excel-import.ts", import.meta.url), "utf8");
-const m = await import("data:text/javascript," + encodeURIComponent(stripTypeScriptTypes(src)));
+const load = (path) => "data:text/javascript," + encodeURIComponent(stripTypeScriptTypes(readFileSync(new URL(path, import.meta.url), "utf8")));
+const m = await import(load("../src/lib/excel-import.ts").replace(encodeURIComponent('"@/data/brands"'), encodeURIComponent(JSON.stringify(load("../src/data/brands.ts")))));
 
 assert.deepEqual(m.parseSpecs("A: 1; B: 2"), { A: "1", B: "2" });
 assert.deepEqual(m.parseSpecs("Hora: 10:30;"), { Hora: "10:30" });
@@ -31,7 +31,7 @@ const { ops, report } = m.planImport([
 ], find, tax);
 
 assert.deepEqual(ops.map((o) => [o.fila, o.action, o.id]), [[2, "actualizar", "p1"], [3, "desactivar", "p2"], [4, "actualizar", "p2"]]);
-assert.deepEqual(ops[0].input, { sku: "ESM-1", name: "Foco nuevo nombre" }); // solo celdas no vacías
+assert.deepEqual(ops[0].input, { name: "Foco nuevo nombre" }); // solo lo que cambia
 assert.deepEqual(ops[2].input.images, ["/a.png", "/b.png"]);
 assert.deepEqual(ops[2].input.datasheets, [{ label: "ficha x.pdf", url: "/f/ficha%20x.pdf" }]);
 assert.deepEqual(ops[2].input.specs, { Potencia: "9 W" });
@@ -61,7 +61,7 @@ const plan = (...cells) => m.planImport(cells.map((c, i) => ({ fila: i + 2, cell
   (c, s) => (c === "iluminacion" && s === "focos" ? filters : []));
 
 let r = plan({ sku: "A", filtros: "tipo de casquillo/BASE: gu10; temperatura: 3000k calida; submarca: Square D", grupo_variantes: "fam-1", variante: "Blanco" });
-assert.deepEqual(r.ops[0].input, { sku: "A", variantGroup: "fam-1", variantLabel: "Blanco", attrs: { potencia: "9W", casquillo: "GU10", temperatura: "3000K Cálida", submarca: "Square D" } });
+assert.deepEqual(r.ops[0].input, { variantGroup: "fam-1", variantLabel: "Blanco", attrs: { potencia: "9W", casquillo: "GU10", temperatura: "3000K Cálida", submarca: "Square D" } });
 assert.deepEqual(plan({ sku: "A", filtros: "casquillo: Raro" }).ops[0].input.attrs, { potencia: "9W", casquillo: "Raro" });
 assert.deepEqual(m.parseFilters("casquillo: gu10", filters, { casquillo: "gu10" }), { casquillo: "gu10" }); // lo guardado no se reescribe
 assert.match(plan({ sku: "A", filtros: "Voltaje: 127V" }).report.errores[0].mensaje, /Válidos: Tipo de casquillo\/base, Temperatura de color/);
@@ -69,7 +69,7 @@ assert.match(plan({ sku: "A", filtros: "Marca: Philips" }).report.errores[0].men
 assert.match(plan({ sku: "A", filtros: "sin dos puntos" }).report.errores[0].mensaje, /Filtro sin/);
 
 r = plan({ sku: "A", eliminar: "Sí", categoria: "no-existe", orden: "x" });
-assert.deepEqual(r.ops, [{ fila: 2, action: "eliminar", id: "p1", input: {} }]);
+assert.deepEqual(r.ops, [{ fila: 2, action: "eliminar", id: "p1", input: {}, ficha: { sku: "A", modelo: "M1", nombre: "" }, cambios: [] }]);
 assert.equal(r.report.eliminar, 1);
 r = plan({ sku: "Z", modelo: "M1", eliminar: "si" }, { eliminar: "si" }, { sku: "A", eliminar: "quizá" });
 assert.equal(r.ops.length, 0);
@@ -81,4 +81,46 @@ assert.deepEqual(m.parseImageName("3672.jpg"), { sku: "3672", orden: 1 });
 assert.deepEqual(m.parseImageName("3672_3.JPG"), { sku: "3672", orden: 3 });
 assert.deepEqual(m.parseImageName("AB-12-X_2.webp"), { sku: "AB-12-X", orden: 2 });
 assert.deepEqual(m.parseImageName("LED.9W.png"), { sku: "LED.9W", orden: 1 });
+assert.deepEqual(m.parseImageName("3672_2.pdf"), { sku: "3672", orden: 2 });
+assert.deepEqual(m.appendDatasheets([], ["/a.pdf", "/b.pdf"]), [{ label: "Ficha técnica", url: "/a.pdf" }, { label: "Ficha técnica 2", url: "/b.pdf" }]);
+assert.deepEqual(m.appendDatasheets([{ label: "Manual", url: "/m.pdf" }], ["/a.pdf"]), [{ label: "Manual", url: "/m.pdf" }, { label: "Ficha técnica 2", url: "/a.pdf" }]);
+
+// vista previa: compara contra lo que quedaría guardado
+const db3 = [{
+  id: "p1", sku: "A", model: "M1", name: "Pastilla", brand: "Schneider", active: true, category: "iluminacion", subcategory: "focos",
+  status: "linea", sortOrder: 0, images: ["/a.png", "/b.png"], datasheets: [{ label: "Manual", url: "/m.pdf" }],
+  specs: { B: "2", A: "x;y" }, longDescription: "uno\r\ndos ", attrs: { submarca: "Square D", casquillo: "E27", oculto: "1" },
+}];
+const plan3 = (...cells) => m.planImport(cells.map((c, i) => ({ fila: i + 2, cells: c })), (k, v) => db3.filter((p) => p[k] === v), tax, () => filters);
+const same = {
+  sku: "A", modelo: "M1", nombre: "Pastilla", marca: "Square D", categoria: "iluminacion", subcategoria: "focos", estado: "linea",
+  activo: "si", destacado: "no", orden: "0", imagenes: "/a.png|/b.png", fichas: "Manual=/m.pdf", specs: "A: x,y; B: 2",
+  descripcion_larga: "uno\ndos", filtros: "Tipo de casquillo/base: E27; submarca: Square D",
+};
+r = plan3(same);
+assert.equal(r.ops.length, 0);
+assert.deepEqual([r.report.sinCambios, r.report.actualizar, r.report.errores.length], [1, 0, 0]);
+r = plan3({ ...same, nombre: "Pastilla 2", filtros: "Tipo de casquillo/base: gu10" });
+assert.deepEqual(r.ops[0].input, { name: "Pastilla 2", attrs: { submarca: "Square D", casquillo: "GU10", oculto: "1" } });
+assert.deepEqual(r.ops[0].cambios, [
+  { campo: "nombre", antes: "Pastilla", despues: "Pastilla 2" },
+  { campo: "filtros", antes: "Tipo de casquillo/base: E27", despues: "Tipo de casquillo/base: GU10" },
+]);
+r = plan3({ sku: "A", marca: "Telemecanique" }); // marca sigue Schneider; cambia la submarca
+assert.deepEqual(r.ops[0].cambios, [{ campo: "filtros", antes: "submarca: Square D", despues: "submarca: Telemecanique" }]);
+r = plan3({ sku: "N", nombre: "Nuevo", categoria: "iluminacion", marca: "Square D" });
+assert.deepEqual([r.ops[0].input.brand, r.ops[0].input.attrs], ["Schneider", { submarca: "Square D" }]);
+const many = m.previewDetail([...plan3({ sku: "A", nombre: "Z" }).ops, ...plan3({ sku: "A", eliminar: "si" }).ops], 1);
+assert.deepEqual([many.detalle[0].accion, many.omitidos], ["eliminar", 1]);
+
+// reemplazo por posición
+const photos = (current, ...ordenes) => m.replaceByPosition(current, ordenes.map((n) => ({ orden: n, url: `/n${n}` })), (_, u) => u, (l, u) => [...l, u]);
+assert.deepEqual(photos(["/1", "/2", "/3"], 2), ["/1", "/n2", "/3"]);
+assert.deepEqual(photos(["/1", "/2"], 1), ["/n1", "/2"]);
+assert.deepEqual(photos(["/1"], 4), ["/1", "/n4"]);
+assert.deepEqual(photos([], 3, 2), ["/n2", "/n3"]);
+assert.deepEqual(m.replaceByPosition([{ label: "Manual", url: "/m.pdf" }], [{ orden: 2, url: "/b.pdf" }, { orden: 1, url: "/a.pdf" }],
+  (d, url) => ({ ...d, url }), (l, url) => m.appendDatasheets(l, [url])), [{ label: "Manual", url: "/a.pdf" }, { label: "Ficha técnica 2", url: "/b.pdf" }]);
+assert.equal(m.duplicatePosition([m.parseImageName("3672.jpg"), m.parseImageName("3672_1.jpg")]), 1);
+assert.equal(m.duplicatePosition([{ orden: 1 }, { orden: 2 }]), undefined);
 console.log("ok");

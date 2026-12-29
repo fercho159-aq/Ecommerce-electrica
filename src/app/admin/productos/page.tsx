@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Download, Plus, Search } from "lucide-react";
 import { baseCategories } from "@/data/products";
-import type { Product, ProductListResponse, ProductStatus, StatusLabels } from "@/lib/admin-api";
+import type { BrandCount, Product, ProductListResponse, ProductStatus, StatusLabels } from "@/lib/admin-api";
 import ProductForm from "@/components/admin/ProductForm";
 
 const PAGE_SIZE = 50;
@@ -18,6 +18,9 @@ export default function AdminProductsPage() {
   const [sub, setSub] = useState("");
   const [status, setStatus] = useState("");
   const [active, setActive] = useState("");
+  const [marca, setMarca] = useState(""); // índice en `marcas`
+  const [linea, setLinea] = useState("");
+  const [brands, setBrands] = useState<BrandCount[]>([]);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ProductListResponse>({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
@@ -28,19 +31,31 @@ export default function AdminProductsPage() {
     fetch("/api/admin/settings/status-labels").then((r) => r.json()).then(setLabels).catch(() => null);
   }, []);
   useEffect(() => {
+    fetch("/api/admin/products?marcas=1").then((r) => (r.ok ? r.json() : [])).then(setBrands).catch(() => null);
+  }, []);
+  useEffect(() => {
     const t = setTimeout(() => { setDq(q); setPage(1); }, 300);
     return () => clearTimeout(t);
   }, [q]);
 
+  const marcas = brands.filter((b) => !b.linea);
+  const { brand = "", submarca = "" } = marcas[Number(marca || -1)] ?? {};
+  const lineas = brands.filter((b) => b.linea && b.brand === brand && b.submarca === submarca);
+  // Mismos filtros para la lista y para "Exportar estos N".
+  const filters = new URLSearchParams(
+    Object.entries({ q: dq, brand, submarca, linea, cat, sub, status, active }).filter(([, v]) => v),
+  ).toString();
+
   const load = useCallback(async () => {
     setLoading(true);
-    const p = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-    for (const [k, v] of Object.entries({ q: dq, cat, sub, status, active })) if (v) p.set(k, v);
+    const p = new URLSearchParams(filters);
+    p.set("page", String(page));
+    p.set("pageSize", String(PAGE_SIZE));
     const res = await fetch(`/api/admin/products?${p}`).catch(() => null);
     if (res?.status === 401) window.location.href = "/admin/login";
     else if (res?.ok) setData(await res.json());
     setLoading(false);
-  }, [dq, cat, sub, status, active, page]);
+  }, [filters, page]);
   useEffect(() => { load(); }, [load]);
 
   const filter = (fn: () => void) => { fn(); setPage(1); };
@@ -67,9 +82,16 @@ export default function AdminProductsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-navy">Productos <span className="text-sm font-normal text-gray-500">({data.total})</span></h1>
-        <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark">
-          <Plus className="w-4 h-4" /> Nuevo producto
-        </button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {data.total > 0 && (
+            <a href={`/api/admin/plantilla?export=1&${filters}`} className="inline-flex items-center gap-1.5 px-4 py-2 border border-gray-200 bg-white rounded-xl text-sm font-medium text-navy hover:bg-gray-50">
+              <Download className="w-4 h-4" /> Exportar estos {data.total}
+            </a>
+          )}
+          <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark">
+            <Plus className="w-4 h-4" /> Nuevo producto
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -77,6 +99,18 @@ export default function AdminProductsPage() {
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por SKU, modelo, nombre o marca" className={`${sel} w-full pl-9`} />
         </div>
+        <select aria-label="Marca" value={marca} onChange={(e) => filter(() => { setMarca(e.target.value); setLinea(""); })} className={sel}>
+          <option value="">Todas las marcas</option>
+          {marcas.map((b, i) => (
+            <option key={`${b.brand}/${b.submarca}`} value={i}>{b.brand}{b.submarca && ` › ${b.submarca}`} ({b.count})</option>
+          ))}
+        </select>
+        {lineas.length > 0 && (
+          <select aria-label="Línea" value={linea} onChange={(e) => filter(() => setLinea(e.target.value))} className={sel}>
+            <option value="">Todas las líneas</option>
+            {lineas.map((l) => <option key={l.linea} value={l.linea}>{l.linea} ({l.count})</option>)}
+          </select>
+        )}
         <select value={cat} onChange={(e) => filter(() => { setCat(e.target.value); setSub(""); })} className={sel}>
           <option value="">Todas las categorías</option>
           {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}

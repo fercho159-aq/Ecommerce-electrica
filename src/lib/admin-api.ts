@@ -17,6 +17,9 @@ export interface OkResponse { ok: true }
 // GET /api/admin/products
 export interface ProductListQuery {
   q?: string;            // busca en sku, model, name, brand
+  brand?: string;        // marca exacta (columna brand)
+  submarca?: string;     // attrs.submarca (Square D, Telemecanique)
+  linea?: string;        // attrs.linea (Línea 25, Zenit, Living Now…)
   cat?: string;          // slug de categoría
   sub?: string;          // slug de subcategoría
   status?: ProductStatus;
@@ -25,6 +28,8 @@ export interface ProductListQuery {
   pageSize?: number;     // default 50, máx 200
 }
 export interface ProductListResponse { items: Product[]; total: number }
+// GET /api/admin/products?marcas=1 → BrandCount[] (todos los productos; submarca "" = la marca completa, linea "" = todas)
+export interface BrandCount { brand: string; submarca: string; linea: string; count: number }
 
 /** Body de POST (crear: name y category requeridos) y PUT (parcial: solo lo enviado). */
 export interface ProductInput {
@@ -56,13 +61,25 @@ export interface UploadResponse { url: string }
 
 // POST /api/admin/importar (multipart: file; ?apply=1 aplica) → 200 ImportReport | 400
 export interface ImportError { fila: number; mensaje: string }
+export interface ImportChange { campo: string; antes: string; despues: string } // campo = columna del Excel
+export interface ImportDetail {
+  fila: number;
+  accion: "crear" | "actualizar" | "desactivar" | "eliminar";
+  sku: string;
+  modelo: string;
+  nombre: string;
+  cambios: ImportChange[]; // solo en actualizar / desactivar
+}
 export interface ImportReport {
   crear: number;
   actualizar: number;
   desactivar: number;
   eliminar: number;
+  sinCambios: number;       // filas iguales a lo guardado: no se escriben
   errores: ImportError[];
   aplicado: boolean;
+  detalle?: ImportDetail[]; // solo vista previa: máx. 500, primero eliminar y desactivar
+  omitidos?: number;        // artículos que no caben en detalle
 }
 
 // GET/PUT /api/admin/settings/status-labels → StatusLabels

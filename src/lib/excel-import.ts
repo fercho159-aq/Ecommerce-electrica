@@ -1,6 +1,7 @@
 // Validación de productos y lógica pura del Excel masivo (sin BD ni exceljs).
-// Sin imports de valor a propósito: scripts/test-import.mjs lo carga con stripTypeScriptTypes.
-import type { ImportError, ImportReport, ProductInput } from "@/lib/admin-api";
+// scripts/test-import.mjs lo carga con stripTypeScriptTypes: el único import de valor permitido es brands (sin imports).
+import type { ImportChange, ImportDetail, ImportError, ImportReport, ProductInput } from "@/lib/admin-api";
+import { canonicalBrand } from "@/data/brands";
 
 /** categoría → subcategorías válidas. */
 export type Taxonomy = Record<string, string[]>;
@@ -121,7 +122,32 @@ export function parseDatasheet(item: string) {
   if (label && !label.startsWith("/") && !label.startsWith("https://")) return { label, url: item.slice(i + 1).trim() };
   return { label: fileLabel(item), url: item };
 }
-export const formatDatasheets = (ds: { label: string; url: string }[]) => ds.map((d) => `${d.label.replaceAll(/[=|]/g, " ")}=${d.url}`).join("|");
+export const formatDatasheets = (ds: { label: string; url: string }[]) => ds.map((d) => (d.label ? `${d.label.replaceAll(/[=|]/g, " ")}=${d.url}` : d.url)).join("|");
+
+/** Agrega PDF con la etiqueta de la tienda: "Ficha técnica", "Ficha técnica 2"… */
+export const appendDatasheets = (current: { label: string; url: string }[], urls: string[]) =>
+  [...current, ...urls.map((url, i) => ({ label: current.length + i ? `Ficha técnica ${current.length + i + 1}` : "Ficha técnica", url }))];
+
+/** Con "Reemplazar": dos archivos con el mismo número (3672.jpg y 3672_1.jpg) se pisarían. Devuelve ese número. */
+export const duplicatePosition = (files: { orden: number }[]) =>
+  files.find((f, i) => files.findIndex((x) => x.orden === f.orden) !== i)?.orden;
+
+/** El archivo número n sustituye al elemento n; si no existe, se agrega al final (sin huecos). */
+export function replaceByPosition<T>(current: T[], incoming: { orden: number; url: string }[], swap: (old: T, url: string) => T, add: (list: T[], url: string) => T[]): T[] {
+  let out = [...current];
+  for (const { orden, url } of [...incoming].sort((a, b) => a.orden - b.orden)) {
+    if (orden >= 1 && orden <= current.length) out[orden - 1] = swap(out[orden - 1], url);
+    else out = add(out, url);
+  }
+  return out;
+}
+
+/** Submarca (Square D) → brand principal + attrs.submarca. `attrs` son los que se conservan. */
+export function applySubbrand(data: ProductInput, attrs: Record<string, string> = {}): ProductInput {
+  if (data.brand === undefined) return data;
+  const { brand, submarca } = canonicalBrand(data.brand);
+  return submarca ? { ...data, brand, attrs: { ...attrs, submarca } } : { ...data, brand };
+}
 
 /** Celdas no vacías → ProductInput sin validar taxonomía todavía. */
 export function cellsToInput(c: Cells): ProductInput {
@@ -172,30 +198,89 @@ export function parseFilters(cell: string, filters: Filter[], current: Record<st
   return out;
 }
 
-/** "3672.jpg" → {sku: "3672", orden: 1}; "AB-1_2.jpg" → {sku: "AB-1", orden: 2}. */
+/** Fotos y fichas en lote: "3672.jpg" → {sku: "3672", orden: 1}; "AB-1_2.jpg" → {sku: "AB-1", orden: 2}. */
 export function parseImageName(name: string): { sku: string; orden: number } {
   const base = name.replace(/\.[^.]*$/, "").trim();
   const m = base.match(/^(.+)_(\d+)$/);
   return m ? { sku: m[1], orden: Number(m[2]) } : { sku: base, orden: 1 };
 }
 
-export interface Existing { id: string; sku?: string | null; active: boolean; category: string; subcategory: string; attrs?: Record<string, string> }
-export interface ImportOp { fila: number; action: "crear" | "actualizar" | "desactivar" | "eliminar"; id?: string; input: ProductInput }
+export type Existing = ProductInput & { id: string; active: boolean; category: string; subcategory: string };
+export interface ImportOp {
+  fila: number; action: ImportDetail["accion"]; id?: string; input: ProductInput;
+  ficha: { sku: string; modelo: string; nombre: string }; cambios: ImportChange[];
+}
+
+const FIELD_COLUMNS: Partial<Record<keyof ProductInput, Column>> = {
+  sku: "sku", model: "modelo", name: "nombre", description: "descripcion_corta", longDescription: "descripcion_larga",
+  brand: "marca", category: "categoria", subcategory: "subcategoria", status: "estado", active: "activo", featured: "destacado",
+  sortOrder: "orden", images: "imagenes", datasheets: "fichas", specs: "specs", attrs: "filtros",
+  variantGroup: "grupo_variantes", variantLabel: "variante",
+};
+
+// Lo que el Excel no distingue (espacios, saltos \r\n, ";" en specs, orden de claves) no cuenta como cambio.
+const text = (v: unknown) => String(v ?? "").replace(/\r\n?/g, "\n").trim();
+function show(key: keyof ProductInput, v: unknown): string {
+  if (key === "images") return ((v ?? []) as string[]).join(" | ");
+  if (key === "datasheets") return formatDatasheets(((v ?? []) as { label: string; url: string }[]).map((d) => ({ label: d.label.trim(), url: d.url })));
+  if (key === "specs") return formatSpecs(Object.fromEntries(Object.entries((v ?? {}) as Record<string, string>)
+    .map(([k, x]) => [k.trim(), text(x)]).sort(([a], [b]) => a.localeCompare(b))));
+  if (key === "active" || key === "featured") return v ? "si" : "no";
+  if (key === "sortOrder") return String(v ?? 0);
+  return text(v);
+}
+
+/** Campos de `next` que de verdad difieren de lo guardado, y cómo mostrarlos con los nombres del Excel. */
+function diffProduct(current: Existing, next: ProductInput, filters: Filter[]) {
+  const input: Record<string, unknown> = {};
+  const cambios: ImportChange[] = [];
+  for (const [k, value] of Object.entries(next)) {
+    const key = k as keyof ProductInput;
+    let antes: string, despues: string;
+    if (key === "attrs") {
+      // Los filtros se mezclan: solo se muestran los que cambian, con la etiqueta de la tienda.
+      const old = current.attrs ?? {};
+      const clean = (x: unknown) => text(x).replaceAll(";", ",");
+      const changed = Object.entries(value as Record<string, string>).filter(([a, x]) => clean(old[a]) !== clean(x));
+      const label = (a: string) => filters.find((f) => f.attr === a)?.label ?? a;
+      antes = formatSpecs(Object.fromEntries(changed.filter(([a]) => old[a] !== undefined).map(([a]) => [label(a), old[a]])));
+      despues = formatSpecs(Object.fromEntries(changed.map(([a, x]) => [label(a), x])));
+    } else {
+      antes = show(key, current[key]);
+      despues = show(key, value);
+    }
+    if (antes === despues) continue;
+    input[key] = value;
+    cambios.push({ campo: FIELD_COLUMNS[key] ?? key, antes, despues });
+  }
+  return { input: input as ProductInput, cambios };
+}
+
+/** Detalle para la vista previa: primero lo que se elimina y desactiva; como mucho `max` artículos. */
+export function previewDetail(ops: ImportOp[], max = 500): { detalle: ImportDetail[]; omitidos: number } {
+  const rank = (o: ImportOp) => (o.action === "eliminar" ? 0 : o.action === "desactivar" ? 1 : 2);
+  const detalle = [...ops].sort((a, b) => rank(a) - rank(b)).slice(0, max)
+    .map((o) => ({ fila: o.fila, accion: o.action, ...o.ficha, cambios: o.cambios }));
+  return { detalle, omitidos: ops.length - detalle.length };
+}
 
 /**
  * Llave = sku; si la fila no trae sku, llave = modelo. find devuelve los productos con esa llave.
  * Existe → actualizar solo celdas no vacías (activo=no sobre uno activo cuenta como desactivar). No existe → crear.
  * eliminar=si → borrar; las demás celdas se ignoran.
+ * En las actualizaciones, input trae solo los campos que cambian; si ninguno cambia, la fila cuenta como sinCambios.
  */
 export function planImport(
   rows: { fila: number; cells: Cells }[],
   find: (key: "sku" | "model", value: string) => Existing[],
   taxonomy: Taxonomy,
   filtersOf: FiltersOf = () => [],
-): { ops: ImportOp[]; report: Omit<ImportReport, "aplicado"> } {
+): { ops: ImportOp[]; report: Omit<ImportReport, "aplicado" | "detalle" | "omitidos"> } {
   const ops: ImportOp[] = [];
   const errores: ImportError[] = [];
   const seen = new Map<string, number>();
+  let sinCambios = 0;
+  const ficha = (p: ProductInput) => ({ sku: p.sku ?? "", modelo: p.model ?? "", nombre: p.name ?? "" });
   for (const { fila, cells } of rows) {
     const err = (mensaje: string) => errores.push({ fila, mensaje });
     let input: ProductInput;
@@ -217,7 +302,7 @@ export function planImport(
     if (!found.length && key === "sku" && input.model) found = find("model", input.model).filter((e) => !e.sku);
     if (found.length > 1) { err(`Modelo "${value}" corresponde a ${found.length} productos; agrega el sku para distinguirlos`); continue; }
     const current = found[0];
-    if (remove) { ops.push({ fila, action: "eliminar", id: current.id, input: {} }); continue; }
+    if (remove) { ops.push({ fila, action: "eliminar", id: current.id, input: {}, ficha: ficha(current), cambios: [] }); continue; }
     const v = validateProductInput(input, { create: !current, taxonomy, current });
     if (!v.ok) { err(current ? v.error : `Producto nuevo: ${v.error}`); continue; }
     if (cells.filtros) {
@@ -227,9 +312,15 @@ export function planImport(
       catch (e) { err((e as Error).message); continue; }
     }
     if (current && Object.keys(v.data).every((k) => k === (key === "sku" ? "sku" : "model"))) { err("Fila sin cambios (solo trae la llave)"); continue; }
-    const action = !current ? "crear" : current.active && v.data.active === false ? "desactivar" : "actualizar";
-    ops.push({ fila, action, id: current?.id, input: v.data });
+    // Lo que quedaría guardado (misma regla de submarca que createProduct/updateProduct).
+    const saved = applySubbrand(v.data, v.data.attrs ?? current?.attrs);
+    if (!current) { ops.push({ fila, action: "crear", input: saved, ficha: ficha(saved), cambios: [] }); continue; }
+    const filters = filtersOf(saved.category ?? current.category, saved.subcategory ?? current.subcategory);
+    const { input: changed, cambios } = diffProduct(current, saved, filters);
+    if (!cambios.length) { sinCambios++; continue; }
+    const action = current.active && changed.active === false ? "desactivar" : "actualizar";
+    ops.push({ fila, action, id: current.id, input: changed, ficha: ficha({ ...current, ...changed }), cambios });
   }
   const count = (a: ImportOp["action"]) => ops.filter((o) => o.action === a).length;
-  return { ops, report: { crear: count("crear"), actualizar: count("actualizar"), desactivar: count("desactivar"), eliminar: count("eliminar"), errores } };
+  return { ops, report: { crear: count("crear"), actualizar: count("actualizar"), desactivar: count("desactivar"), eliminar: count("eliminar"), sinCambios, errores } };
 }

@@ -50,14 +50,46 @@ export function searchSql(q: string, params: unknown[]): string {
     else params.push(w.replace(/[aeioun]/g, (c) => ACCENTS[c]));
     conds.push(`${HAYSTACK} ~ $${params.length}`);
   }
-  return conds.join(" and ");
+  if (!conds.length) return "";
+  // "cnpl1" también encuentra CNPL-1: el código completo sin guiones ni espacios.
+  const whole = searchCodes(q)[0] ?? "";
+  if (!/\d/.test(whole) || whole.length < 4) return conds.join(" and ");
+  params.push(`%${whole}%`);
+  return `(${conds.join(" and ")} or ${codeSql("model")} like $${params.length} or ${codeSql("sku")} like $${params.length})`;
+}
+
+const codeSql = (col: "model" | "sku") => `translate(lower(coalesce(${col}, '')), ' -./_', '')`;
+
+/** Posibles modelos o SKU dentro de la búsqueda, sin guiones ni espacios: la consulta completa y las palabras con letras y números. */
+export function searchCodes(q: string): string[] {
+  const clean = (s: string) => s.replace(/[^a-z0-9]/g, "");
+  const text = q.toLowerCase().trim();
+  const words = text.split(/\s+/).map(clean).filter((w) => w.length > 2 && /\d/.test(w) && /[a-z]/.test(w));
+  const whole = /^\d+\/\d+$/.test(text) ? "" : clean(text); // "3/4" es una medida, no el SKU 34
+  return [...new Set([whole, ...words])].filter(Boolean);
+}
+
+/** Orden de cercanía por modelo/SKU: exacto → empieza igual (el más corto primero) → lo contiene → el resto. */
+function codeOrder(q: string, params: unknown[]): string {
+  const codes = searchCodes(q);
+  if (!codes.length) return "";
+  params.push(codes);
+  const exact = `$${params.length}::text[]`;
+  const [m, k] = [codeSql("model"), codeSql("sku")];
+  // Sin números ("contacto", "led") es una palabra, no un modelo: solo cuenta si es idéntico.
+  const partial = codes.filter((c) => /\d/.test(c) && c.length > 2);
+  if (!partial.length) return `(case when ${m} = any(${exact}) or ${k} = any(${exact}) then 0 else 1 end), `;
+  params.push(partial.map((c) => `${c}%`), partial.map((c) => `%${c}%`));
+  const [starts, has] = [`$${params.length - 1}::text[]`, `$${params.length}::text[]`];
+  return `(case when ${m} = any(${exact}) then 0 when ${k} = any(${exact}) then 1 when ${m} like any(${starts}) then 2 when ${m} like any(${has}) then 3 else 4 end),
+    (case when ${m} like any(${starts}) then length(model) else 0 end), `;
 }
 
 // Solo lecturas públicas: siempre ocultan los desactivados.
-async function query(where: string, params: unknown[] = [], tail = ""): Promise<Product[]> {
+async function query(where: string, params: unknown[] = [], tail = "", first = ""): Promise<Product[]> {
   const cond = where ? `where active and (${where.replace(/^where\s+/i, "")})` : "where active";
   const { rows } = await pool.query(
-    `select * from products ${cond} order by ${DEFAULT_ORDER} ${tail}`,
+    `select * from products ${cond} order by ${first}${DEFAULT_ORDER} ${tail}`,
     params,
   );
   return rows.map(toProduct);
@@ -96,7 +128,8 @@ export function searchProducts(q: string, limit?: number) {
   const params: unknown[] = [];
   const where = searchSql(q, params);
   if (!where) return Promise.resolve([]);
-  return query(where, params, limit ? `limit ${Math.floor(limit)}` : "");
+  const first = codeOrder(q, params);
+  return query(where, params, limit ? `limit ${Math.floor(limit)}` : "", first);
 }
 
 /** Marcas que coinciden con la consulta (sin acentos ni mayúsculas): prefijo de la marca o de alguna palabra. */
@@ -200,8 +233,10 @@ export async function searchFacets(q: string) {
   return { categories: matchCategories(rows, q, TAXONOMY), filters: matchFilters(rows, q, TAXONOMY) };
 }
 
-export async function getCategories(): Promise<Category[]> {
-  const { rows } = await pool.query("select category, count(*)::int as n from products where active group by category");
+/** Categorías con su número de productos; con marcas, solo cuenta los de esas marcas. */
+export async function getCategories(brands: string[] = []): Promise<Category[]> {
+  const { rows } = await pool.query(
+    "select category, count(*)::int as n from products where active and ($1::text[] = '{}' or brand = any($1)) group by category", [brands]);
   const counts = new Map(rows.map((r) => [r.category as string, r.n as number]));
   return baseCategories.map((c) => ({ ...c, productCount: counts.get(c.slug) ?? 0 }));
 }
@@ -232,12 +267,48 @@ function catalogWhere(f: CatalogQuery, skip?: string) {
   return { where: conds.join(" and "), params };
 }
 
+/** Filtros útiles sin subcategoría elegida: los que más productos de la selección tienen, más los ya elegidos. */
+export function pickFilters(rows: AttrCount[], selected: string[], taxonomy: TaxCategory[], max = 8): TaxFilter[] {
+  const found = new Map<string, { flt: TaxFilter; top: number; total: number; values: Set<string> }>();
+  for (const c of taxonomy) for (const s of c.subcategories) for (const flt of s.filters) {
+    if (flt.attr === "brand") continue;
+    const own = rows.filter((r) => r.category === c.slug && r.subcategory === s.slug && r.key === flt.attr);
+    const n = own.reduce((t, r) => t + r.count, 0);
+    if (!n && !selected.includes(flt.attr)) continue;
+    const hit = found.get(flt.attr) ?? { flt, top: -1, total: 0, values: new Set<string>() };
+    // La etiqueta es la de la subcategoría con más productos ("Material" vs "Material conductor").
+    const options = [...new Set([...(hit.flt.options ?? []), ...(flt.options ?? [])])];
+    hit.flt = { ...(n > hit.top ? flt : hit.flt), options };
+    hit.top = Math.max(hit.top, n);
+    hit.total += n;
+    own.forEach((r) => hit.values.add(r.value));
+    found.set(flt.attr, hit);
+  }
+  return [...found.values()]
+    .filter((x) => x.values.size > 1 || selected.includes(x.flt.attr))
+    .sort((a, b) => Number(selected.includes(b.flt.attr)) - Number(selected.includes(a.flt.attr)) || b.total - a.total)
+    .slice(0, Math.max(max, selected.length))
+    .map((x) => x.flt);
+}
+
+/** Con marca pero sin subcategoría: filtros de los productos de esa marca (dentro de la categoría, si hay). */
+export async function getBrandFilters(f: CatalogQuery): Promise<TaxFilter[]> {
+  // Solo marca, categoría y texto: así un filtro no desaparece al elegir otro.
+  const { where, params } = catalogWhere({ ...f, sel: { brand: f.sel.brand ?? [] } });
+  const { rows } = await pool.query(
+    `select category, subcategory, a.key, a.value, count(*)::int as count from products, jsonb_each_text(attrs) a
+     where ${where} and a.value <> '' group by 1, 2, 3, 4`, params);
+  return pickFilters(rows, Object.keys(f.sel).filter((k) => k !== "brand" && f.sel[k].length), TAXONOMY);
+}
+
 export async function getCatalogPage(f: CatalogQuery, filters: TaxFilter[]) {
   const { where, params } = catalogWhere(f);
-  const order = f.sort === "name" ? "name" : DEFAULT_ORDER;
+  const pageParams = [...params];
+  const order = f.sort === "name" ? "name" : codeOrder(f.q, pageParams) + DEFAULT_ORDER;
+  const brands = f.sel.brand ?? [];
 
   const [products, total, facets, subs] = await Promise.all([
-    pool.query(`select * from products where ${where} order by ${order} limit ${Math.floor(f.limit)}`, params)
+    pool.query(`select * from products where ${where} order by ${order} limit ${Math.floor(f.limit)}`, pageParams)
       .then((r) => r.rows.map(toProduct)),
     pool.query(`select count(*)::int as n from products where ${where}`, params).then((r) => r.rows[0].n as number),
     // Cada faceta cuenta sin su propia selección, para poder sumar opciones del mismo filtro.
@@ -253,7 +324,7 @@ export async function getCatalogPage(f: CatalogQuery, filters: TaxFilter[]) {
       return { filter: flt, options };
     })),
     f.cat
-      ? pool.query("select subcategory, count(*)::int as n from products where active and category = $1 group by 1", [f.cat]).then((r) => r.rows)
+      ? pool.query("select subcategory, count(*)::int as n from products where active and category = $1 and ($2::text[] = '{}' or brand = any($2)) group by 1", [f.cat, brands]).then((r) => r.rows)
       : Promise.resolve([]),
   ]);
 

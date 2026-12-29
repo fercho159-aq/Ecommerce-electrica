@@ -72,7 +72,9 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
     clearTimeout(searchTimer.current);
     startTransition(() => router.push(toHref({ ...state, limit: PAGE_SIZE, ...patch }), { scroll: false }));
   };
-  const catHref = (cat: string, sub = "") => toHref({ cat, sub, q: state.q, sort: state.sort, limit: PAGE_SIZE, sel: {} });
+  // Al cambiar de categoría se conserva la marca; los demás filtros dependen de la categoría.
+  const brandSel = { brand: state.sel.brand ?? [] };
+  const catHref = (cat: string, sub = "") => toHref({ cat, sub, q: state.q, sort: state.sort, limit: PAGE_SIZE, sel: brandSel });
 
   // Búsqueda con espera corta para no navegar en cada tecla.
   useEffect(() => setQuery(state.q), [state.q]);
@@ -104,6 +106,8 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
   const taxCat = TAXONOMY.find((c) => c.slug === state.cat);
   const taxSub = taxCat?.subcategories.find((s) => s.slug === state.sub);
   const activeCat = categories.find((c) => c.slug === state.cat);
+  // Con marca elegida solo se listan las categorías donde tiene productos.
+  const cats = brandSel.brand.length ? categories.filter((c) => c.productCount > 0 || c.slug === state.cat) : categories;
   const allCount = categories.reduce((n, c) => n + c.productCount, 0);
   const selected = Object.entries(state.sel).flatMap(([attr, vs]) => vs.map((v) => ({ attr, v })));
 
@@ -169,8 +173,8 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
               </div>
               {activeCount === 0 && <p className="text-xs text-gray-500">Sin filtros aplicados</p>}
               <div className="flex flex-wrap gap-2">
-                {taxCat && <Chip label={taxCat.name} onRemove={() => nav({ cat: "", sub: "", sel: {} })} />}
-                {taxSub && <Chip label={taxSub.name} onRemove={() => nav({ sub: "", sel: {} })} />}
+                {taxCat && <Chip label={taxCat.name} onRemove={() => nav({ cat: "", sub: "", sel: brandSel })} />}
+                {taxSub && <Chip label={taxSub.name} onRemove={() => nav({ sub: "", sel: brandSel })} />}
                 {state.q && <Chip label={`“${state.q}”`} onRemove={() => { setQuery(""); nav({ q: "" }); }} />}
                 {selected.map(({ attr, v }) => <Chip key={attr + v} label={v} onRemove={() => toggle(attr, v)} />)}
               </div>
@@ -191,13 +195,13 @@ export default function ProductosClient({ products, total, facets, subCounts, ca
             <Section title="Categorías" open={isOpen("cat", true)} onToggle={() => flip("cat", true)}>
               <div className={rowScroll}>
                 <Link href={catHref("")} scroll={false} className={pill(!state.cat)}>Todas ({allCount})</Link>
-                {categories.map((cat, i) => (
+                {cats.map((cat, i) => (
                   <Link key={cat.id} href={catHref(cat.slug)} scroll={false} className={`${pill(state.cat === cat.slug)} ${chipCls("cat", i, state.cat === cat.slug)}`}>
                     <CategoryIcon icon={TAXONOMY.find((c) => c.slug === cat.slug)?.icon ?? ""} className="w-4 h-4 shrink-0" />
                     <span className="min-w-0">{cat.name} ({cat.productCount})</span>
                   </Link>
                 ))}
-                {moreBtn("cat", categories.length)}
+                {moreBtn("cat", cats.length)}
               </div>
             </Section>
 

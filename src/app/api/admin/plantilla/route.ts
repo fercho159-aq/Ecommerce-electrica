@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import type { NextRequest } from "next/server";
 import type { Product } from "@/data/products";
 import { findSubcategory, TAXONOMY } from "@/data/taxonomy";
-import { allProductsForExport, handle } from "@/lib/admin-products";
+import { allProductsForExport, handle, listQuery } from "@/lib/admin-products";
 import { pool, toProduct } from "@/lib/catalog";
 import { COLUMNS, formatDatasheets, formatSpecs, type Column } from "@/lib/excel-import";
 
@@ -33,7 +33,7 @@ const CAMPOS = [
   ["destacado", "si / no.", "Los destacados salen primero en la portada.", "No"],
   ["orden", "Número entero; mayor aparece primero.", "Orden de los listados.", "No"],
   ["imagenes", "Direcciones separadas por |. Las imágenes viven en el servidor de la tienda (/uploads/...). Para carga masiva usa \"Subir imágenes en lote\" (pantalla Importar Excel) nombrando cada archivo con el SKU. También se acepta un enlace público https:// directo a la imagen (Drive no sirve).", "Tarjeta y ficha.", "Recomendado"],
-  ["fichas", "PDF separados por |, con etiqueta opcional: Ficha técnica=/uploads/abc.pdf. Deben empezar con / o https://.", "Descargas en la ficha.", "No"],
+  ["fichas", "PDF separados por |, con etiqueta opcional: Ficha técnica=/uploads/abc.pdf. Deben empezar con / o https://. Para carga masiva usa \"Subir fichas en lote\" (pantalla Importar Excel) nombrando cada PDF con el SKU y deja vacía esta celda. Si la llenas, reemplaza las fichas que ya tenga el producto.", "Descargas en la ficha.", "No"],
   ["specs", "Datos técnicos como Clave: valor separados por ;  (ej. Potencia: 9 W; Base: E27). No filtra.", "Tabla \"Especificaciones\" de la ficha.", "No"],
   ["filtros", "Filtro: valor separados por ;  (ej. Potencia: 9W; Tipo de casquillo/base: E27). Usa las etiquetas de la Guía por categoría. Se suman a los que ya tiene el producto.", "Filtros de la barra lateral; también se busca.", "Recomendado"],
   ["grupo_variantes", "Mismo texto en todos los artículos de una familia (colores, medidas).", "La ficha muestra botones para pasar de uno a otro.", "No"],
@@ -73,7 +73,8 @@ export const GET = (req: NextRequest) => handle(async () => {
   const wb = new ExcelJS.Workbook();
   const columns = COLUMNS.map((c) => ({ header: c, key: c, width: WIDE.includes(c) ? 40 : 18 }));
   const ws = sheet(wb, "Productos", columns);
-  if (exportAll) for (const p of await allProductsForExport()) ws.addRow(toRow(p));
+  // export=1 sin más parámetros exporta todo; con los filtros de Productos, solo lo filtrado.
+  if (exportAll) for (const p of await allProductsForExport(listQuery(req.nextUrl.searchParams))) ws.addRow(toRow(p));
 
   const info = wb.addWorksheet("Instrucciones");
   [20, 80, 50, 18].forEach((w, i) => { info.getColumn(i + 1).width = w; });

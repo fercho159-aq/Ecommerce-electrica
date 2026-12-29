@@ -9,7 +9,7 @@ import ProductCard, { FavoriteButton } from "@/components/ProductCard";
 import StatusDot from "@/components/StatusDot";
 import ProductImage from "@/components/ProductImage";
 import { flyToCart } from "@/lib/flyToCart";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = { product: Product; category?: Category; variants: Product[]; related: Product[] };
 
@@ -17,7 +17,22 @@ export default function ProductoClient({ product, category, variants, related }:
   const [quantity, setQuantity] = useState(1);
   const [imgIdx, setImgIdx] = useState(0);
   const cart = useCart();
+  const photos = product.images.length;
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const step = (d: number) => setImgIdx((i) => (i + d + photos) % photos);
 
+  // Flechas del teclado, salvo al escribir, con un atajo del navegador o con el carrito abierto.
+  useEffect(() => {
+    if (photos < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || cart.isOpen) return;
+      if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
+      setImgIdx((i) => (i + (e.key === "ArrowRight" ? 1 : -1) + photos) % photos);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [photos, cart.isOpen]);
 
   const handleAddToCart = () => {
     cart.addItem({
@@ -52,7 +67,17 @@ export default function ProductoClient({ product, category, variants, related }:
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Image */}
         <div>
-        <div data-product-image className="bg-gray-50 rounded-2xl aspect-square flex items-center justify-center relative overflow-hidden">
+        <div
+          data-product-image
+          onTouchStart={(e) => { touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }}
+          onTouchEnd={(e) => {
+            const from = touch.current;
+            touch.current = null;
+            if (!from || photos < 2) return;
+            const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+          }}
+          className="bg-gray-50 rounded-2xl aspect-square flex items-center justify-center relative overflow-hidden touch-pan-y touch-pinch-zoom">
           <ProductImage
             key={product.id + imgIdx}
             src={product.images[imgIdx]}
@@ -73,6 +98,7 @@ export default function ProductoClient({ product, category, variants, related }:
                 key={src}
                 onClick={() => setImgIdx(i)}
                 aria-label={`Foto ${i + 1}`}
+                aria-current={i === imgIdx}
                 className={`w-16 h-16 shrink-0 bg-gray-50 rounded-lg border-2 overflow-hidden ${i === imgIdx ? "border-brand" : "border-transparent hover:border-gray-300"}`}
               >
                 <ProductImage src={src} alt="" className="w-full h-full object-contain p-1" fallbackClassName="w-6 h-6 text-gray-200" />

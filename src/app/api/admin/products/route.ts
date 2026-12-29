@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { ProductListQuery } from "@/lib/admin-api";
-import { createProduct, handle, listProducts, validate } from "@/lib/admin-products";
+import { createProduct, handle, listBrands, listProducts, listQuery, validate } from "@/lib/admin-products";
 
 export const GET = (req: NextRequest) => handle(async () => {
   const s = req.nextUrl.searchParams;
-  const q = Object.fromEntries(["q", "cat", "sub", "status", "active", "page", "pageSize"]
-    .map((k) => [k, s.get(k) ?? undefined])) as ProductListQuery;
-  return NextResponse.json(await listProducts(q));
+  if (s.get("marcas") === "1") return NextResponse.json(await listBrands());
+  return NextResponse.json(await listProducts(listQuery(s)));
 });
 
 export const POST = (req: NextRequest) => handle(async () => {

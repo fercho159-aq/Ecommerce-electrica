@@ -3,11 +3,11 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Pool, PoolClient } from "pg";
 import type { Product } from "@/data/products";
-import type { BannerInput, CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
+import type { BannerInput, BrandCount, CatalogInput, ProductInput, ProductListQuery, ProductListResponse } from "@/lib/admin-api";
 import { DEFAULT_ORDER, pool, toProduct } from "@/lib/catalog";
 import { TAXONOMY } from "@/data/taxonomy";
 import { canonicalBrand } from "@/data/brands";
-import { isUrl, validateProductInput, type Taxonomy } from "@/lib/excel-import";
+import { applySubbrand, isUrl, validateProductInput, type Taxonomy } from "@/lib/excel-import";
 
 export const TAXONOMY_SLUGS: Taxonomy = Object.fromEntries(TAXONOMY.map((c) => [c.slug, c.subcategories.map((s) => s.slug)]));
 
@@ -62,16 +62,28 @@ export function validate(raw: unknown, create: boolean, current?: Product) {
   return v.data;
 }
 
-export async function listProducts(q: ProductListQuery): Promise<ProductListResponse> {
+export const listQuery = (s: URLSearchParams) => Object.fromEntries(
+  ["q", "brand", "submarca", "linea", "cat", "sub", "status", "active", "page", "pageSize"].map((k) => [k, s.get(k) ?? undefined]),
+) as ProductListQuery;
+
+/** WHERE de la pantalla de Productos; lo comparten el listado y la exportación. */
+function productWhere(q: ProductListQuery) {
   const where: string[] = [];
   const params: unknown[] = [];
   const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll("?", `$${params.length}`)); };
   if (q.q?.trim()) add("(sku ilike ? or model ilike ? or name ilike ? or brand ilike ?)", `%${q.q.trim().replace(/[\\%_]/g, "\\$&")}%`);
+  if (q.brand) add("brand = ?", q.brand);
+  if (q.submarca) add("attrs->>'submarca' = ?", q.submarca);
+  if (q.linea) add("attrs->>'linea' = ?", q.linea);
   if (q.cat) add("category = ?", q.cat);
   if (q.sub) add("subcategory = ?", q.sub);
   if (q.status) add("status = ?", q.status);
   if (q.active === "1" || q.active === "0") add("active = ?", q.active === "1");
-  const cond = where.length ? `where ${where.join(" and ")}` : "";
+  return { cond: where.length ? `where ${where.join(" and ")}` : "", params };
+}
+
+export async function listProducts(q: ProductListQuery): Promise<ProductListResponse> {
+  const { cond, params } = productWhere(q);
   const pageSize = Math.min(Math.max(Math.floor(Number(q.pageSize)) || 50, 1), 200);
   const page = Math.max(Math.floor(Number(q.page)) || 1, 1);
   const [{ rows }, count] = await Promise.all([
@@ -84,13 +96,6 @@ export async function listProducts(q: ProductListQuery): Promise<ProductListResp
 export async function getProduct(id: string, db: Db = pool): Promise<Product | undefined> {
   const { rows } = await db.query("select * from products where id = $1", [id]);
   return rows[0] && toProduct(rows[0]);
-}
-
-/** Submarca (Square D) → brand principal + attrs.submarca. `attrs` son los que se conservan. */
-function applySubbrand(data: ProductInput, attrs: Record<string, string> = {}): ProductInput {
-  if (data.brand === undefined) return data;
-  const { brand, submarca } = canonicalBrand(data.brand);
-  return submarca ? { ...data, brand, attrs: { ...attrs, submarca } } : { ...data, brand };
 }
 
 /** data ya validado con create=true. */
@@ -132,9 +137,25 @@ export async function deleteProduct(id: string, db: Db = pool): Promise<void> {
   if (!rowCount) throw new AdminError(404, "Producto no encontrado");
 }
 
-/** Todos los productos (incluye inactivos) para exportar a Excel. */
-export async function allProductsForExport(): Promise<Product[]> {
-  const { rows } = await pool.query(`select * from products order by category, subcategory, ${DEFAULT_ORDER}, id`);
+/** Marcas, submarcas y sus líneas con número de productos, para los filtros del panel. */
+export async function listBrands(): Promise<BrandCount[]> {
+  const { rows } = await pool.query(
+    `select brand, '' as submarca, '' as linea, count(*)::int as count from products where brand <> '' group by brand
+     union all
+     select brand, attrs->>'submarca', '', count(*)::int from products where brand <> '' and attrs->>'submarca' <> '' group by 1, 2
+     union all
+     select brand, '', attrs->>'linea', count(*)::int from products where brand <> '' and attrs->>'linea' <> '' group by 1, 3
+     union all
+     select brand, attrs->>'submarca', attrs->>'linea', count(*)::int from products
+       where brand <> '' and attrs->>'submarca' <> '' and attrs->>'linea' <> '' group by 1, 2, 3
+     order by 1, 2, 3`);
+  return rows;
+}
+
+/** Productos (incluye inactivos) para exportar a Excel; sin filtros, todos. */
+export async function allProductsForExport(q: ProductListQuery = {}): Promise<Product[]> {
+  const { cond, params } = productWhere(q);
+  const { rows } = await pool.query(`select * from products ${cond} order by category, subcategory, ${DEFAULT_ORDER}, id`, params);
   return rows.map(toProduct);
 }
 

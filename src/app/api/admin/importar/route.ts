@@ -4,8 +4,8 @@ import type { ImportReport } from "@/lib/admin-api";
 import { findSubcategory } from "@/data/taxonomy";
 import { AdminError, createProduct, deleteProduct, handle, TAXONOMY_SLUGS, updateProduct } from "@/lib/admin-products";
 import { denyUnlessAdmin, denyUnlessSession } from "@/lib/auth";
-import { pool } from "@/lib/catalog";
-import { COLUMNS, planImport, type Cells, type Column, type Existing } from "@/lib/excel-import";
+import { pool, toProduct } from "@/lib/catalog";
+import { COLUMNS, planImport, previewDetail, type Cells, type Column, type Existing } from "@/lib/excel-import";
 
 export const POST = (req: NextRequest) => handle(async () => {
   const noSession = await denyUnlessSession();
@@ -39,7 +39,7 @@ export const POST = (req: NextRequest) => handle(async () => {
     if (Object.keys(cells).length) rows.push({ fila, cells });
   });
 
-  const { rows: existing } = await pool.query("select id, sku, model, active, category, subcategory, attrs from products");
+  const existing = (await pool.query("select * from products")).rows.map(toProduct);
   const bySku = new Map<string, Existing[]>(), byModel = new Map<string, Existing[]>();
   for (const e of existing) {
     if (e.sku) bySku.set(e.sku, [...(bySku.get(e.sku) ?? []), e]);
@@ -47,7 +47,7 @@ export const POST = (req: NextRequest) => handle(async () => {
   }
   const { ops, report } = planImport(rows, (k, v) => (k === "sku" ? bySku : byModel).get(v) ?? [], TAXONOMY_SLUGS,
     (cat, sub) => findSubcategory(cat, sub)?.filters ?? []);
-  if (!apply) return NextResponse.json({ ...report, aplicado: false } satisfies ImportReport);
+  if (!apply) return NextResponse.json({ ...report, ...previewDetail(ops), aplicado: false } satisfies ImportReport);
 
   if (report.eliminar) {
     const denied = await denyUnlessAdmin();
@@ -55,7 +55,7 @@ export const POST = (req: NextRequest) => handle(async () => {
   }
 
   // Una transacción; cada fila en su savepoint para que una falla de BD no tumbe a las demás.
-  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, eliminar: 0, errores: [...report.errores], aplicado: true };
+  const out: ImportReport = { crear: 0, actualizar: 0, desactivar: 0, eliminar: 0, sinCambios: report.sinCambios, errores: [...report.errores], aplicado: true };
   const db = await pool.connect();
   try {
     await db.query("begin");

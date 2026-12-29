@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, FileSpreadsheet, Images } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, Images } from "lucide-react";
 import type { ApiError, ImportReport, ProductListResponse } from "@/lib/admin-api";
 import { uploadFile } from "@/components/admin/upload";
-import { parseImageName } from "@/lib/excel-import";
+import { appendDatasheets, duplicatePosition, parseImageName, replaceByPosition } from "@/lib/excel-import";
 
+const ACCIONES = { crear: "Crear", actualizar: "Actualizar", desactivar: "Desactivar", eliminar: "Eliminar" };
 const dl = "inline-flex items-center gap-2 px-4 py-2 border border-gray-200 bg-white rounded-xl text-sm font-medium text-navy hover:bg-gray-50";
 
 export default function AdminImportPage() {
@@ -67,8 +68,8 @@ export default function AdminImportPage() {
         {report && (
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-navy">{report.aplicado ? "Importación aplicada" : "Vista previa (aún no se guardó nada)"}</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-              {([["Crear", report.crear], ["Actualizar", report.actualizar], ["Desactivar", report.desactivar], ["Eliminar", report.eliminar]] as const).map(([l, n]) => (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+              {([["Crear", report.crear], ["Actualizar", report.actualizar], ["Desactivar", report.desactivar], ["Eliminar", report.eliminar], ["Sin cambios", report.sinCambios]] as const).map(([l, n]) => (
                 <div key={l} className="bg-gray-50 rounded-xl p-3">
                   <div className="text-2xl font-bold text-navy">{n}</div>
                   <div className="text-xs text-gray-500">{l}</div>
@@ -87,6 +88,29 @@ export default function AdminImportPage() {
                 </table>
               </div>
             )}
+            {!!report.detalle?.length && (
+              <div className="border border-gray-200 rounded-xl overflow-hidden">
+                <div className="bg-gray-50 text-navy text-xs font-medium px-3 py-2">
+                  Detalle de lo que cambiará{!!report.omitidos && `: se muestran ${report.detalle.length} artículos; ${report.omitidos} más no se muestran (los conteos de arriba sí los incluyen)`}
+                </div>
+                <ul className="max-h-96 overflow-auto text-sm">
+                  {report.detalle.map((d) => (
+                    <li key={d.fila} className="border-t border-gray-100 px-3 py-2 space-y-1">
+                      <p className="break-words">
+                        <span className="text-gray-500">Fila {d.fila} · </span>
+                        <b className={d.accion === "eliminar" || d.accion === "desactivar" ? "text-brand" : "text-navy"}>{ACCIONES[d.accion]}</b>
+                        {" · "}{d.sku ? `SKU ${d.sku}` : `Modelo ${d.modelo}`}{d.nombre && ` · ${d.nombre}`}
+                      </p>
+                      {d.cambios.map((c) => (
+                        <div key={c.campo} className="pl-3 text-xs text-gray-600 break-all max-h-24 overflow-auto">
+                          <b>{c.campo}:</b> <span className="text-gray-400 line-through">{c.antes || "(vacío)"}</span> → {c.despues || "(vacío)"}
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {!report.aplicado && (
               <button disabled={busy || report.crear + report.actualizar + report.desactivar + report.eliminar === 0} onClick={() => send(true)} className="px-5 py-2 bg-brand text-white rounded-xl text-sm font-medium hover:bg-brand-dark disabled:opacity-50">
                 Aplicar
@@ -96,7 +120,8 @@ export default function AdminImportPage() {
         )}
       </div>
 
-      <BulkImages />
+      <BulkUpload kind="image" />
+      <BulkUpload kind="pdf" />
     </div>
   );
 }
@@ -112,7 +137,19 @@ async function findBySku(sku: string) {
   }
 }
 
-function BulkImages() {
+const BULK = {
+  image: {
+    title: "Subir imágenes en lote", ext: "jpg", more: "Para más fotos", limits: "JPG, PNG o WEBP de hasta 8 MB.",
+    replace: "Reemplazar la foto del mismo número (3672_2 cambia solo la segunda; sin marcar, se agregan al final)", pick: "Elegir imágenes", accept: "image/jpeg,image/png,image/webp", Icon: Images,
+  },
+  pdf: {
+    title: "Subir fichas en lote", ext: "pdf", more: "Para más fichas", limits: "PDF de hasta 30 MB.",
+    replace: "Reemplazar la ficha del mismo número (3672_2 cambia solo la segunda; sin marcar, se agregan al final)", pick: "Elegir fichas", accept: "application/pdf", Icon: FileText,
+  },
+};
+
+function BulkUpload({ kind }: { kind: "image" | "pdf" }) {
+  const t = BULK[kind];
   const ref = useRef<HTMLInputElement>(null);
   const [replace, setReplace] = useState(false);
   const [progress, setProgress] = useState("");
@@ -136,18 +173,25 @@ function BulkImages() {
       try {
         const product = await findBySku(sku);
         if (!product) throw new Error(`No existe un producto con SKU "${sku}"`);
-        const urls: string[] = [];
-        for (const { file } of group) urls.push(await uploadFile(file, "image"));
+        const dup = replace ? duplicatePosition(group) : undefined;
+        if (dup !== undefined) throw new Error(`Hay dos archivos con el número ${dup} para el SKU "${sku}" (p. ej. ${sku} y ${sku}_1); deja solo uno`);
+        const files: { orden: number; url: string }[] = [];
+        for (const { file, orden } of group) files.push({ orden, url: await uploadFile(file, kind) });
+        const urls = files.map((f) => f.url);
         const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ images: replace ? urls : [...product.images, ...urls] }),
+          body: JSON.stringify(kind === "image"
+            ? { images: replace ? replaceByPosition(product.images, files, (_, url) => url, (list, url) => [...list, url]) : [...product.images, ...urls] }
+            : { datasheets: replace
+              ? replaceByPosition(product.datasheets, files, (d, url) => ({ ...d, url }), (list, url) => appendDatasheets(list, [url]))
+              : appendDatasheets(product.datasheets, urls) }),
         }).catch(() => null);
         if (!res?.ok) throw new Error(((await res?.json().catch(() => null)) as ApiError | null)?.error ?? "No se pudo guardar el producto");
       } catch (e) {
         error = (e as Error).message;
       }
-      // Si una foto del SKU falla no se guarda ninguna: así "reemplazar" no deja el producto incompleto.
+      // Si un archivo del SKU falla no se guarda ninguno: así "reemplazar" no deja el producto incompleto.
       setResults((r) => [...r, ...group.map(({ file }) => ({ name: file.name, error }))]);
     }
     setProgress("");
@@ -157,15 +201,15 @@ function BulkImages() {
   const failed = results.filter((r) => r.error).length;
   return (
     <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 text-sm text-gray-600">
-      <h2 className="text-sm font-semibold text-navy">Subir imágenes en lote</h2>
-      <p>Nombra cada archivo con el SKU (<b>3672.jpg</b>). Para más fotos agrega _2, _3 (<b>3672_2.jpg</b>). JPG, PNG o WEBP de hasta 8 MB.</p>
+      <h2 className="text-sm font-semibold text-navy">{t.title}</h2>
+      <p>Nombra cada archivo con el SKU (<b>3672.{t.ext}</b>). {t.more} agrega _2, _3 (<b>3672_2.{t.ext}</b>). {t.limits}</p>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={replace} disabled={busy} onChange={(e) => setReplace(e.target.checked)} />
-        Reemplazar las fotos actuales
+        {t.replace}
       </label>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { run(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      <input ref={ref} type="file" accept={t.accept} multiple hidden onChange={(e) => { run(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <button disabled={busy} onClick={() => ref.current?.click()} className={`${dl} disabled:opacity-50`}>
-        <Images className="w-4 h-4" /> Elegir imágenes
+        <t.Icon className="w-4 h-4" /> {t.pick}
       </button>
       <p aria-live="polite">{progress || (results.length > 0 && `Listo: ${results.length - failed} bien, ${failed} con error.`)}</p>
       {results.length > 0 && (
